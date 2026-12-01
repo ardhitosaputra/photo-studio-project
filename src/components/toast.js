@@ -16,21 +16,21 @@ export function initToast() {
  */
 export function showToast(message, type = 'info', duration = 3000) {
   if (!toastContainer) initToast();
-  
+
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
-  
+
   const iconMap = {
-    info: 'ℹ️',
+    info: '!',
     success: '✓',
     error: '✕',
     warning: '⚠',
   };
-  
+
   toast.innerHTML = `<span>${iconMap[type] || ''}</span> ${message}`;
-  
+
   toastContainer.appendChild(toast);
-  
+
   // Auto dismiss
   setTimeout(() => {
     toast.classList.add('toast-exit');

@@ -189,7 +189,7 @@
 /* --- Toast --- */
 #toast-container {
   position: fixed;
-  bottom: var(--space-8);
+  bottom: 148px;
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--z-toast);
@@ -198,10 +198,12 @@
   gap: var(--space-2);
   align-items: center;
   pointer-events: none;
+  width: max-content;
+  max-width: calc(100vw - var(--space-8));
 }
 
 .toast {
-  padding: var(--space-3) var(--space-6);
+  padding: var(--space-2) var(--space-5);
   background: var(--bg-elevated);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-full);
@@ -210,10 +212,13 @@
   box-shadow: var(--shadow-lg);
   backdrop-filter: blur(20px);
   animation: toastIn var(--duration-slow) var(--ease-spring) both;
-  pointer-events: auto;
+  pointer-events: none;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
+  text-align: center;
+  max-width: 100%;
 }
 
 .toast.toast-exit {
@@ -391,5 +396,9 @@
   
   .app-header {
     padding: var(--space-3) var(--space-4);
+  }
+
+  #toast-container {
+    bottom: 124px;
   }
 }
