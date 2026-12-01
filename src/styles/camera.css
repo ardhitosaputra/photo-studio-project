@@ -438,20 +438,27 @@
   }
 }
 
+
 @media (min-width: 960px) {
   .camera-stage.has-strip {
-    flex-direction: row;
+    flex-direction: column;
     align-items: center;
-    gap: var(--space-6);
+    justify-content: center;
+    gap: var(--space-4);
   }
 
   .camera-stage.has-strip .camera-preview-wrapper {
-    flex: 1;
+    flex: none;
+    width: 100%;
     max-width: 720px;
   }
 
   .camera-stage.has-strip .photo-strip-preview {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 720px;
     padding: var(--space-3);
   }
 
