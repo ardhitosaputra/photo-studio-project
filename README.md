@@ -1,22 +1,22 @@
-# 📸 Photo Studio
+#  Photo Studio
 
 > **A Minimalist Noir & Monochrome Photobooth Web Application**  
 > Capture, customize with noir filters, typography & stickers, style frames, print photocards, and share seamlessly.
 
 ---
 
-## ✨ Features
+##  Features
 
-- 🖤 **Full Monochrome Design System**: Elegant, high-contrast black & white aesthetic with custom vector SVG icons, smooth micro-interactions, and dark editorial styling.
-- 📸 **Session Shoot Selection**: Simple and focused session selection on the landing page:
+-  **Full Monochrome Design System**: Elegant, high-contrast black & white aesthetic with custom vector SVG icons, smooth micro-interactions, and dark editorial styling.
+-  **Session Shoot Selection**: Simple and focused session selection on the landing page:
   - **Single Shot** (1 Photo)
   - **2 Shots** (2 Photos)
   - **4 Shots** (4 Photos)
-- ⏱️ **Camera Viewfinder & Dynamic Timer**:
+-  **Camera Viewfinder & Dynamic Timer**:
   - Center-cropped 4:3 aspect ratio matching the camera stream to photocard frames.
   - Interactive timer button with real-time badge cycling (`3s` ➔ `5s` ➔ `10s` ➔ `Off`).
   - Shutter sound, countdown audio feedback, mirror flip, and shutter flash.
-- 🎞️ **Curated Noir & B&W Filters**:
+-  **Curated Noir & B&W Filters**:
   - *Original*
   - *B&W Classic* (100% Grayscale)
   - *High Noir* (High contrast, deep shadows)
@@ -25,7 +25,7 @@
   - *High Key* (Bright, crisp highlights)
   - *Darkroom* (Intense contrast & analog darkroom feel)
   - *Faded B&W* (Vintage faded tones)
-- ✍️ **Custom Typography & Text Tool**:
+-  **Custom Typography & Text Tool**:
   - Add text directly onto photos with real-time drag, resize, rotate, and delete controls.
   - **5 Curated Font Styles**:
     - **Display**: *Space Grotesk*
@@ -34,19 +34,19 @@
     - **Typewriter**: *Courier Prime*
     - **Sans**: *Inter*
   - Dual monochrome text color options (Crisp White & Deep Black) with high-contrast drop shadows.
-- ✦ **Monochrome Aesthetic Stickers & Props**:
+-  **Monochrome Aesthetic Stickers & Props**:
   - **Symbols**: `✦`, `✧`, `★`, `☆`, `🖤`, `🤍`, `♠️`, `♣️`, `♟️`, `⚡`, `〰️`, `☾`
   - **Props**: `🕶️`, `🎩`, `📸`, `🎞️`, `🎧`, `🕊️`, `☕`, `🎀`
   - Built-in `grayscale(100%)` canvas compositing pipeline ensuring zero OS color bleeding.
-- 🖼️ **End-Stage Layout & Frame Selection**:
+-  **End-Stage Layout & Frame Selection**:
   - Layout selection is presented at the final preview stage based on your shot count:
     - **1 Shot**: Classic Polaroid, Minimal Card, Borderless
     - **2 Shots**: 2-Cut Vertical Strip, Side-by-Side Duo Split
     - **4 Shots**: 4-Cut Classic Photobooth Strip, 2×2 Quad Grid
-- 🏁 **Monochrome Card Themes & Memo**:
+-  **Monochrome Card Themes & Memo**:
   - *Classic White*, *Midnight Black*, *Paper Gray*, and *Dark Charcoal*.
   - Personalized memo/caption input and automatic date stamping.
-- 🖨️ **Export, Print & Share**:
+-  **Export, Print & Share**:
   - High-resolution unified PNG download.
   - Secondary individual shot downloads.
   - 1-click clipboard image copy (paste directly into chat/Discord).
@@ -55,7 +55,7 @@
 
 ---
 
-## 🧭 User Workflow
+##  User Workflow
 
 ```
 [ Home Page ] ➔ Choose Shoot Mode (Single, 2 Shots, 4 Shots)
@@ -69,7 +69,7 @@
 
 ---
 
-## 🛠️ Tech Stack
+##  Tech Stack
 
 - **Frontend Core**: Vanilla JavaScript (ES2022+), HTML5, Canvas 2D API
 - **Styling**: Vanilla CSS (Custom Properties, Glassmorphism, Dark Mode)
@@ -79,7 +79,7 @@
 
 ---
 
-## 📁 Project Structure
+##  Project Structure
 
 ```
 photo-studio-project/
@@ -116,7 +116,7 @@ photo-studio-project/
 
 ---
 
-## 🚀 Getting Started
+##  Getting Started
 
 ### Prerequisites
 
@@ -148,6 +148,6 @@ npm run preview
 
 ---
 
-## 📄 License
+##  License
 
 MIT License.
