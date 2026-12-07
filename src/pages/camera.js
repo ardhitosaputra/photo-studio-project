@@ -19,7 +19,6 @@ export function createCameraPage(data = {}) {
 
   const capturedPhotos = [];
   let isCapturing = false;
-  let selectedRetakeIndex = null;
 
   const page = document.createElement('div');
   page.className = 'camera-page';
@@ -73,14 +72,16 @@ export function createCameraPage(data = {}) {
           ` : ''}
         </div>
 
-        <!-- External photo strip preview (side on desktop, bottom on mobile) -->
-        <div class="photo-strip-preview ${totalShots === 1 ? 'single-preview' : ''}" id="strip-preview" ${totalShots === 1 ? 'style="display:none;"' : ''}>
-          ${Array.from({ length: totalShots }, (_, i) => `
-            <button type="button" class="photo-strip-thumb empty ${i === 0 ? 'current' : ''}" data-index="${i}" title="Slot ${i + 1}">
-              <span class="thumb-number">${i + 1}</span>
-            </button>
-          `).join('')}
-        </div>
+        <!-- External photo strip preview (below camera) -->
+        ${totalShots > 1 ? `
+          <div class="photo-strip-preview" id="strip-preview">
+            ${Array.from({ length: totalShots }, (_, i) => `
+              <div class="photo-strip-thumb empty ${i === 0 ? 'current' : ''}" data-index="${i}">
+                <span class="thumb-number">${i + 1}</span>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
       </div>
 
       <!-- Permission fallback -->
@@ -94,15 +95,6 @@ export function createCameraPage(data = {}) {
         </button>
       </div>
       <input type="file" id="file-upload-input" accept="image/*" multiple style="display:none;" />
-    </div>
-
-    <!-- Review Action Bar (Shown once all shots are captured) -->
-    <div class="camera-review-bar" id="camera-review-bar" style="display: none;">
-      <span class="review-hint" id="review-hint"></span>
-      <button class="btn btn-primary btn-proceed ripple" id="btn-proceed">
-        <span>Continue to Editor</span>
-        ${icon('arrowRight', 18)}
-      </button>
     </div>
 
     <!-- Controls -->
@@ -126,45 +118,12 @@ export function createCameraPage(data = {}) {
     const canvas = page.querySelector('#camera-canvas');
     const permissionView = page.querySelector('#camera-permission');
     const controls = page.querySelector('#camera-controls');
-    const reviewBar = page.querySelector('#camera-review-bar');
-    const reviewHint = page.querySelector('#review-hint');
-    const stripPreview = page.querySelector('#strip-preview');
     const captureBtn = page.querySelector('#btn-capture');
     const flash = page.querySelector('#shutter-flash');
     const countdownOverlay = page.querySelector('#countdown-overlay');
     const countdownNumber = page.querySelector('#countdown-number');
     const fileInput = page.querySelector('#file-upload-input');
     const timerBtn = page.querySelector('#btn-timer');
-
-    // Sync thumbnails, review bar, and capture button state
-    const refreshUI = () => {
-      updateStripPreview(page, capturedPhotos, totalShots, selectedRetakeIndex);
-
-      if (capturedPhotos.length > 0 && stage) {
-        stage.style.display = '';
-      }
-
-      const isComplete = capturedPhotos.length >= totalShots;
-      if (reviewBar) {
-        reviewBar.style.display = isComplete ? 'flex' : 'none';
-      }
-
-      if (selectedRetakeIndex !== null) {
-        captureBtn?.classList.add('retake-active');
-        if (captureBtn) captureBtn.title = `Retake Photo #${selectedRetakeIndex + 1}`;
-        if (reviewHint) {
-          reviewHint.textContent = `Retaking #${selectedRetakeIndex + 1} — press Capture`;
-        }
-      } else {
-        captureBtn?.classList.remove('retake-active');
-        if (captureBtn) captureBtn.title = isComplete && totalShots === 1 ? 'Retake Photo' : 'Capture';
-        if (reviewHint) {
-          reviewHint.textContent = totalShots > 1
-            ? 'Tap any photo to retake, or continue'
-            : 'Happy with your shot? Continue or capture again';
-        }
-      }
-    };
 
     // Start camera
     startCamera(video, stage, permissionView, controls, () => capturedPhotos.length > 0);
@@ -186,33 +145,6 @@ export function createCameraPage(data = {}) {
 
     page.querySelector('#btn-back').addEventListener('click', () => {
       cleanupAndGo('home');
-    });
-
-    // Continue to editor
-    page.querySelector('#btn-proceed')?.addEventListener('click', () => {
-      if (isCapturing || capturedPhotos.length < totalShots) return;
-      cleanupAndGo('editor', { photos: capturedPhotos, mode });
-    });
-
-    // Thumbnail click -> select/deselect shot to retake
-    stripPreview?.addEventListener('click', (e) => {
-      const thumb = e.target.closest('.photo-strip-thumb');
-      if (!thumb || isCapturing) return;
-      thumb.blur();
-
-      const index = parseInt(thumb.dataset.index, 10);
-      if (Number.isNaN(index) || index >= capturedPhotos.length) {
-        return;
-      }
-
-      if (selectedRetakeIndex === index) {
-        selectedRetakeIndex = null;
-        showToast('Retake selection cleared', 'info', 1200);
-      } else {
-        selectedRetakeIndex = index;
-        showToast(`Photo #${index + 1} selected — press Capture to retake`, 'info', 2000);
-      }
-      refreshUI();
     });
 
     // Mute toggle
@@ -269,51 +201,28 @@ export function createCameraPage(data = {}) {
     setupUpload('#btn-upload-photo');
     setupUpload('#btn-gallery');
 
-    // File upload handler (supports multiple files or replacing selected retake slot)
+    // File upload handler (supports multiple files)
     fileInput.addEventListener('change', async (e) => {
       const files = Array.from(e.target.files);
       if (!files.length) return;
-
-      if (selectedRetakeIndex !== null) {
-        const dataUrl = await readFileAsDataURL(files[0]);
-        const targetIdx = selectedRetakeIndex;
-        capturedPhotos[targetIdx] = dataUrl;
-        selectedRetakeIndex = null;
-        fileInput.value = '';
-        refreshUI();
-        playSuccessSound();
-        showToast(`Photo #${targetIdx + 1} replaced!`, 'success', 1800);
-        return;
-      }
-
-      if (capturedPhotos.length >= totalShots && totalShots === 1) {
-        capturedPhotos[0] = await readFileAsDataURL(files[0]);
-        fileInput.value = '';
-        refreshUI();
-        playSuccessSound();
-        showToast('Photo replaced!', 'success', 1800);
-        return;
-      }
 
       for (const file of files) {
         if (capturedPhotos.length >= totalShots) break;
         const dataUrl = await readFileAsDataURL(file);
         capturedPhotos.push(dataUrl);
+        updateStripPreview(page, capturedPhotos, totalShots);
       }
 
       fileInput.value = '';
       permissionView.style.display = 'none';
-      refreshUI();
+      if (stage) stage.style.display = '';
 
       if (capturedPhotos.length >= totalShots) {
         playSuccessSound();
-        showToast(
-          totalShots > 1
-            ? 'All photos ready! Tap any photo to retake, or click Continue.'
-            : 'Photo uploaded! Retake or click Continue.',
-          'success',
-          2800
-        );
+        showToast('All photos uploaded successfully!', 'success');
+        setTimeout(() => {
+          cleanupAndGo('editor', { photos: capturedPhotos, mode });
+        }, 500);
       } else {
         showToast(`Uploaded ${capturedPhotos.length}/${totalShots} photos — ${totalShots - capturedPhotos.length} remaining`, 'info');
       }
@@ -321,25 +230,7 @@ export function createCameraPage(data = {}) {
 
     // Capture button
     captureBtn.addEventListener('click', async () => {
-      if (isCapturing) return;
-
-      // Determine target slot: retake selected slot, retake single shot, or fill next empty slot
-      let targetIndex = selectedRetakeIndex;
-      const isComplete = capturedPhotos.length >= totalShots;
-
-      if (targetIndex === null) {
-        if (isComplete) {
-          if (totalShots === 1) {
-            targetIndex = 0;
-          } else {
-            showToast('Tap a photo thumbnail to retake, or click Continue', 'info', 2200);
-            return;
-          }
-        } else {
-          targetIndex = capturedPhotos.length;
-        }
-      }
-
+      if (isCapturing || capturedPhotos.length >= totalShots) return;
       isCapturing = true;
 
       // Countdown if timer > 0
@@ -378,24 +269,17 @@ export function createCameraPage(data = {}) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
 
       const dataUrl = canvas.toDataURL('image/png');
-      const wasRetake = targetIndex < capturedPhotos.length;
-      capturedPhotos[targetIndex] = dataUrl;
-      selectedRetakeIndex = null;
+      capturedPhotos.push(dataUrl);
 
-      refreshUI();
+      // Update strip preview
+      updateStripPreview(page, capturedPhotos, totalShots);
 
-      if (wasRetake) {
+      if (capturedPhotos.length >= totalShots) {
         playSuccessSound();
-        showToast(`Photo #${targetIndex + 1} updated!`, 'success', 1800);
-      } else if (capturedPhotos.length >= totalShots) {
-        playSuccessSound();
-        showToast(
-          totalShots > 1
-            ? 'All photos captured! Tap a photo to retake, or click Continue.'
-            : 'Photo captured! Capture again to retake, or click Continue.',
-          'success',
-          2800
-        );
+        showToast('All photos captured!', 'success');
+        setTimeout(() => {
+          cleanupAndGo('editor', { photos: capturedPhotos, mode });
+        }, 550);
       } else {
         showToast(`Photo ${capturedPhotos.length}/${totalShots} captured! Next shot ready.`, 'info', 1800);
       }
@@ -487,38 +371,21 @@ function runCountdown(overlay, numberEl, seconds = 3) {
 /**
  * Update strip preview thumbnails
  */
-function updateStripPreview(page, photos, total, selectedRetakeIndex = null) {
-  const strip = page.querySelector('#strip-preview');
+function updateStripPreview(page, photos, total) {
   const thumbs = page.querySelectorAll('.photo-strip-thumb');
   if (!thumbs.length) return;
 
-  if (strip && total === 1) {
-    strip.style.display = photos.length > 0 ? 'flex' : 'none';
-  }
-
   thumbs.forEach((thumb, i) => {
-    thumb.classList.remove('current', 'empty', 'filled', 'selected-retake');
+    thumb.classList.remove('current', 'empty', 'filled');
 
     if (i < photos.length) {
       thumb.classList.add('filled');
-      if (i === selectedRetakeIndex) {
-        thumb.classList.add('selected-retake');
-        thumb.title = `Selected to retake #${i + 1} (tap again to cancel)`;
-      } else {
-        thumb.title = `Tap to retake shot #${i + 1}`;
-      }
-      thumb.innerHTML = `
-        <img src="${photos[i]}" alt="Shot ${i + 1}" />
-        <span class="thumb-index-badge">${i + 1}</span>
-        <span class="thumb-retake-overlay">${icon('retake', 16)}</span>
-      `;
+      thumb.innerHTML = `<img src="${photos[i]}" alt="Shot ${i + 1}" />`;
     } else if (i === photos.length) {
       thumb.classList.add('current', 'empty');
-      thumb.title = `Next shot (#${i + 1})`;
       thumb.innerHTML = `<span class="thumb-number">${i + 1}</span>`;
     } else {
       thumb.classList.add('empty');
-      thumb.title = `Slot #${i + 1}`;
       thumb.innerHTML = `<span class="thumb-number">${i + 1}</span>`;
     }
   });

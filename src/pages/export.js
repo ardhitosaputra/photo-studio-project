@@ -1,23 +1,20 @@
 /**
- * Export & Share Page (Monochrome Edition)
- * Features:
- * - Dynamic Photocard Layout Selection at the End Stage (Strip, Grid, Polaroid, Duo)
- * - Monochrome Card Themes (Classic White, Midnight Black, Paper Gray, Dark Charcoal)
- * - Custom Memo / Caption Input
- * - High-Res PNG Download & Individual Shots Download
- * - Print-Ready Output
- * - Social Media Sharing & Clipboard Copy
+ * Export & Share Page
+ * Displays the finalized photocard rendered in the Editor along with:
+ * - High-Res Unified Photocard PNG Download & Individual Shots Download
+ * - Print-Ready Output with CSS @media print
+ * - Social Media Sharing (Web Share API, Clipboard Copy, WhatsApp, Twitter/X, Facebook)
  */
 
 import { router } from '../router.js';
 import { icon } from '../utils/icons.js';
 import { showToast } from '../components/toast.js';
 import { showModal, closeModal } from '../components/modal.js';
-import { CAPTURE_MODE, CAPTURE_CONFIG, LAYOUT_OPTIONS } from '../utils/constants.js';
-import { renderPhotocard, CARD_THEMES } from '../utils/photocard.js';
+import { CAPTURE_MODE, CAPTURE_CONFIG } from '../utils/constants.js';
 
 export function createExportPage(data = {}) {
   const routerData = router.getData();
+  const finalPhotocard = data.finalPhotocard || routerData.finalPhotocard || null;
   const finalPhotos = data.finalPhotos || routerData.finalPhotos || [];
   const mode = data.mode || routerData.mode || CAPTURE_MODE.SINGLE;
   const config = CAPTURE_CONFIG[mode] || CAPTURE_CONFIG[CAPTURE_MODE.SINGLE];
@@ -25,7 +22,7 @@ export function createExportPage(data = {}) {
   const page = document.createElement('div');
   page.className = 'export-page';
 
-  if (!finalPhotos.length) {
+  if (!finalPhotocard?.dataUrl) {
     page.innerHTML = `
       <div class="export-header">
         <button class="btn btn-ghost" id="btn-back">
@@ -37,9 +34,9 @@ export function createExportPage(data = {}) {
       </div>
       <div class="export-content" style="justify-content: center; text-align: center;">
         <div style="font-size: 48px;">🖼️</div>
-        <h3 style="font-family: var(--font-display); font-size: var(--text-xl);">No Final Photos Found</h3>
+        <h3 style="font-family: var(--font-display); font-size: var(--text-xl);">No Final Photocard Found</h3>
         <p style="color: var(--text-secondary); max-width: 360px;">
-          Please capture and edit your photos in the studio editor first.
+          Please capture and style your photos in the studio editor first.
         </p>
         <button class="btn btn-primary" id="btn-go-home" style="margin-top: var(--space-4);">
           ${icon('camera', 18)} Start New Session
@@ -55,27 +52,18 @@ export function createExportPage(data = {}) {
     return page;
   }
 
-  // --- Dynamic Layout Options based on Shot Count ---
   const photoCount = finalPhotos.length;
-  const availableLayouts = LAYOUT_OPTIONS[photoCount] ||
-    (photoCount === 2 ? LAYOUT_OPTIONS[2] : (photoCount >= 4 ? LAYOUT_OPTIONS[4] : LAYOUT_OPTIONS[1]));
-
-  let selectedLayout = availableLayouts[0]?.id || 'polaroid';
-  let selectedThemeId = 'white';
-  let memoText = '';
-  let currentPhotocard = null; // { canvas, dataUrl, blob }
-  let isGenerating = false;
 
   page.innerHTML = `
     <!-- Header -->
     <div class="export-header no-print">
       <button class="btn btn-ghost" id="btn-back">
-        ${icon('arrowLeft', 20)}
+        ${icon('arrowLeft', 18)}
         <span>Editor</span>
       </button>
-      <div style="display: flex; align-items: center; gap: var(--space-2);">
+      <div class="export-header-center">
         <span class="export-title">Export &amp; Share</span>
-        <span class="badge" style="gap: 6px;">${icon(config.iconName || 'camera', 14)} <span>${config.label} (${photoCount} ${photoCount === 1 ? 'Shot' : 'Shots'})</span></span>
+        <span class="badge export-mode-badge" style="gap: 6px;">${icon(config.iconName || 'camera', 13)} <span>${config.label}</span></span>
       </div>
       <button class="btn btn-ghost" id="btn-new">
         <span>New Session</span>
@@ -84,44 +72,9 @@ export function createExportPage(data = {}) {
 
     <!-- Content -->
     <div class="export-content">
-      <!-- Photocard Preview Container (Print Target) -->
+      <!-- Fixed Photocard Preview Container (Print Target) -->
       <div class="export-preview print-content" id="export-preview-card" style="display: flex; justify-content: center; background: transparent; box-shadow: none; border: none;">
-        <div id="preview-loading" class="skeleton" style="width: 320px; height: 500px; border-radius: var(--radius-xl);"></div>
-        <img id="photocard-preview-img" alt="Generated Photocard" style="display: none; max-width: 100%; max-height: 68vh; border-radius: var(--radius-xl); box-shadow: var(--shadow-xl); object-fit: contain;" />
-      </div>
-
-      <!-- Layout & Frame Selector (Available at this Final Stage) -->
-      <div class="layout-section no-print">
-        <h3>Choose Layout &amp; Frame</h3>
-        <div class="layout-options" id="layout-options">
-          ${availableLayouts.map(l => `
-            <div class="layout-option ${l.id === selectedLayout ? 'active' : ''}" data-layout="${l.id}">
-              <div class="layout-icon">${icon(l.iconName || 'frame', 22)}</div>
-              <div class="layout-label">${l.name}</div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-
-      <!-- Customizer: Monochrome Theme & Memo Caption -->
-      <div class="card-customizer no-print">
-        <div class="customizer-row">
-          <span class="customizer-label">Card Theme (Monochrome)</span>
-          <div class="theme-swatches" id="theme-swatches">
-            ${CARD_THEMES.map(t => `
-              <div class="theme-swatch ${t.id === selectedThemeId ? 'active' : ''}"
-                   data-theme="${t.id}"
-                   title="${t.name}"
-                   style="background-color: ${t.bg}; border: 1px solid ${t.border};">
-              </div>
-            `).join('')}
-          </div>
-        </div>
-
-        <div class="customizer-row">
-          <span class="customizer-label">Custom Caption / Memo (Optional)</span>
-          <input type="text" class="memo-input" id="memo-input" placeholder="e.g. Noir moment in the studio ✦" maxlength="45" value="${memoText}" />
-        </div>
+        <img id="photocard-preview-img" src="${finalPhotocard.dataUrl}" alt="Final Photocard" style="max-width: 100%; max-height: 70vh; border-radius: var(--radius-xl); box-shadow: var(--shadow-xl); object-fit: contain;" />
       </div>
 
       <!-- Action Buttons Grid -->
@@ -146,49 +99,15 @@ export function createExportPage(data = {}) {
       </div>
 
       <!-- Secondary Download: Individual Raw Photos -->
-      ${finalPhotos.length > 1 ? `
+      ${photoCount > 1 ? `
         <button class="secondary-download-btn no-print" id="btn-download-individual">
-          Download individual photos separately (${finalPhotos.length} photos)
+          Download individual photos separately (${photoCount} photos)
         </button>
       ` : ''}
     </div>
   `;
 
   requestAnimationFrame(() => {
-    const previewImg = page.querySelector('#photocard-preview-img');
-    const loadingEl = page.querySelector('#preview-loading');
-    const layoutContainer = page.querySelector('#layout-options');
-    const swatchesContainer = page.querySelector('#theme-swatches');
-    const memoInput = page.querySelector('#memo-input');
-
-    // Generate initial photocard
-    updatePhotocard();
-
-    async function updatePhotocard() {
-      if (isGenerating) return;
-      isGenerating = true;
-
-      try {
-        currentPhotocard = await renderPhotocard({
-          photos: finalPhotos,
-          layout: selectedLayout,
-          themeId: selectedThemeId,
-          memoText: memoText,
-        });
-
-        if (previewImg && loadingEl) {
-          previewImg.src = currentPhotocard.dataUrl;
-          previewImg.style.display = 'block';
-          loadingEl.style.display = 'none';
-        }
-      } catch (err) {
-        console.error('Failed to generate photocard:', err);
-        showToast('Error generating photocard layout', 'error');
-      } finally {
-        isGenerating = false;
-      }
-    }
-
     // --- Back to Editor ---
     page.querySelector('#btn-back')?.addEventListener('click', () => {
       router.navigate('editor');
@@ -201,55 +120,12 @@ export function createExportPage(data = {}) {
       }
     });
 
-    // --- Layout Switcher ---
-    if (layoutContainer) {
-      layoutContainer.addEventListener('click', (e) => {
-        const option = e.target.closest('.layout-option');
-        if (!option) return;
-
-        selectedLayout = option.dataset.layout;
-        layoutContainer.querySelectorAll('.layout-option').forEach(o => o.classList.remove('active'));
-        option.classList.add('active');
-
-        updatePhotocard();
-      });
-    }
-
-    // --- Color Theme Swatches ---
-    if (swatchesContainer) {
-      swatchesContainer.addEventListener('click', (e) => {
-        const swatch = e.target.closest('.theme-swatch');
-        if (!swatch) return;
-
-        selectedThemeId = swatch.dataset.theme;
-        swatchesContainer.querySelectorAll('.theme-swatch').forEach(s => s.classList.remove('active'));
-        swatch.classList.add('active');
-
-        updatePhotocard();
-      });
-    }
-
-    // --- Memo Input (Debounced) ---
-    let debounceTimer = null;
-    memoInput?.addEventListener('input', (e) => {
-      memoText = e.target.value;
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
-        updatePhotocard();
-      }, 300);
-    });
-
     // --- Download Compiled Photocard ---
     page.querySelector('#btn-download')?.addEventListener('click', () => {
-      if (!currentPhotocard?.dataUrl) {
-        showToast('Photocard is still rendering...', 'warning');
-        return;
-      }
-
-      const filename = `PhotoStudio_${selectedLayout}_${Date.now()}.png`;
+      const filename = `PhotoStudio_${Date.now()}.png`;
       const link = document.createElement('a');
       link.download = filename;
-      link.href = currentPhotocard.dataUrl;
+      link.href = finalPhotocard.dataUrl;
       link.click();
 
       showToast('Photocard downloaded in high resolution!', 'success');
@@ -263,7 +139,7 @@ export function createExportPage(data = {}) {
         link.href = src;
         link.click();
       });
-      showToast(`Downloaded ${finalPhotos.length} individual shots!`, 'success');
+      showToast(`Downloaded ${photoCount} individual shots!`, 'success');
     });
 
     // --- Print Photocard ---
@@ -273,12 +149,12 @@ export function createExportPage(data = {}) {
 
     // --- Share Action (Web Share or Fallback Modal) ---
     page.querySelector('#btn-share')?.addEventListener('click', async () => {
-      if (!currentPhotocard?.blob) {
+      if (!finalPhotocard?.blob) {
         showToast('Photocard is not ready yet', 'warning');
         return;
       }
 
-      const file = new File([currentPhotocard.blob], `PhotoStudio_${Date.now()}.png`, { type: 'image/png' });
+      const file = new File([finalPhotocard.blob], `PhotoStudio_${Date.now()}.png`, { type: 'image/png' });
 
       // Mobile Native Web Share API
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -300,7 +176,7 @@ export function createExportPage(data = {}) {
       }
 
       // Desktop / Fallback Share Modal
-      openShareModal(currentPhotocard);
+      openShareModal(finalPhotocard);
     });
   });
 
@@ -354,7 +230,6 @@ function openShareModal(photocard) {
     </a>
   `;
 
-  // Copy Image Event
   modalBody.querySelector('#opt-copy-image')?.addEventListener('click', async () => {
     if (navigator.clipboard && window.ClipboardItem) {
       try {

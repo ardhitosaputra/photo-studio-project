@@ -1,6 +1,6 @@
-# 🛠️ Issue: Reposisi Toast, Eksternal Preview Multi-Shot, & Fitur Retake Foto Terpilih
+# 🛠️ Issue: Fit-to-Screen Camera, Responsive Mobile Header, & Restructured Editor-to-Export Flow
 
-> **Scope**: Camera UX Enhancement, Layout Positioning, & Selective Retake Flow  
+> **Scope**: Camera Viewport Sizing, Mobile Header Spacing, Editor Workflow Overhaul (Retake → Filter → Layout/Frame → Sticker/Text), & Simplified Export Page  
 > **Target**: Modern Desktop & Mobile Web Browsers  
 > **Status**: ✅ **COMPLETED**  
 > **Assignee**: Programmer / AI Agent  
@@ -9,94 +9,96 @@
 
 ## 📌 Ringkasan Objektif
 
-1. **Reposisi Komponen Toast Agar Tidak Menutupi Tombol Shutter**:
-   - Memindahkan posisi `#toast-container` dari bagian paling bawah (`bottom: var(--space-8)`) ke posisi lebih atas agar notifikasi toast tidak menutupi tombol capture/shutter (`#btn-capture`) maupun area `.camera-controls`.
-2. **Pindahkan Preview Multi-Shot (2 Shots & 4 Shots) ke Luar Frame Kamera**:
-   - Memindahkan `.photo-strip-preview` (`#strip-preview`) keluar dari dalam `#camera-wrapper` agar tidak menutupi tampilan live `<video>` kamera.
-   - Menempatkan preview thumbnail di **samping kanan kamera** pada layar desktop lebar, dan di **bawah kamera** (di atas `.camera-controls`) pada layar kecil/mobile.
-3. **Fitur Retake Foto Terpilih Setelah Semua Shot Selesai Diambil**:
-   - Menghentikan auto-redirect instan ke halaman `editor` setelah jumlah foto terpenuhi (`capturedPhotos.length >= totalShots`).
-   - Memungkinkan pengguna **memilih salah satu slot foto** pada preview untuk di-**retake** (ambil ulang) dan mengganti foto pada indeks slot tersebut tanpa harus mengulang seluruh sesi dari awal.
-   - Menyediakan tombol konfirmasi **Lanjut ke Editor / Continue** setelah pengguna puas dengan hasil seluruh foto.
+1. **Camera Page Fit 1 Layar Penuh (Tanpa Vertical Scroll)**:
+   - Menyesuaikan ukuran komponen di halaman kamera (`.camera-page`, `.camera-viewport`, `.camera-preview-wrapper`, `.photo-strip-preview`, `.camera-controls`) agar pas tepat dalam 1 layar (`100dvh`) baik di desktop maupun mobile tanpa bisa di-scroll ke bawah.
+2. **Perbaikan Ukuran & Jarak Header Mobile (Terutama di `editor.js`)**:
+   - Menyesuaikan padding, ukuran font/ikon, dan jarak antar elemen pada `.editor-header`, `.camera-header`, dan `.export-header` di layar mobile (`<= 640px`) agar tidak terlihat rapat atau berhimpitan.
+3. **Pemindahan Fitur Retake ke `editor.js` & Alur Baru Editor**:
+   - Menghapus mode review/retake di `camera.js` sehingga setelah semua shot (`1`, `2`, atau `4`) terambil, pengguna langsung masuk ke `editor.js`.
+   - Mengubah alur di `editor.js` menjadi 4 tahap berurutan:
+     1. **Retake Foto** (memilih slot foto yang ingin diambil ulang).
+     2. **Filter Foto** (menerapkan filter monokrom/noir per foto atau semua foto).
+     3. **Pilih Layout & Frame** (memilih layout seperti Polaroid/Strip/Grid/Duo, tema kartu monokrom, dan caption/memo).
+     4. **Edit Stiker & Teks** (menempelkan stiker dan teks kustom langsung di atas hasil layout & frame yang sudah dipilih).
+4. **Penyederhanaan Halaman `export.js`**:
+   - Menghapus pilihan layout, card theme, dan custom caption dari `export.js` karena sudah dipindahkan ke `editor.js`.
+   - `export.js` hanya menampilkan preview final photocard yang sudah fix beserta tombol **Download**, **Print**, dan **Share**.
 
 ---
 
 ## 📋 Task Checklist & Spesifikasi Teknis
 
-### [x] Task 1: Reposisi Komponen Toast di Atas Area Kontrol Kamera
+### [x] Task 1: Camera Page Fit 1 Layar (`100dvh`) Tanpa Scroll & Kembalikan Auto-Redirect
 - **File Terkait**:
-  - `src/styles/components.css`
-  - `src/components/toast.js` (cek jika diperlukan penyesuaian)
-- **Spesifikasi Pengerjaan**:
-  1. Pada `src/styles/components.css`, ubah posisi `#toast-container` agar digeser lebih ke atas dan tidak bertabrakan dengan `.camera-controls` / `#btn-capture`:
-     - Saat ini: `bottom: var(--space-8);` (menutupi tombol shutter yang berada di area bawah).
-     - Ubah menjadi posisi lebih tinggi di atas kontrol bawah (misalnya `bottom: 140px;` atau ditempatkan di area atas di bawah header seperti `top: 76px;` dengan `bottom: auto;`), serta sesuaikan animasi `@keyframes toastIn` dan `@keyframes toastOut` agar arah muncul/hilang tetap natural.
-     - Pertahankan `pointer-events: none` pada `#toast-container` agar klik pada elemen di sekitarnya tidak pernah terblokir.
-  2. Pastikan penyesuaian posisi juga rapi pada tampilan mobile (`@media (max-width: 640px)`) dan tidak menutupi area penting di halaman `home`, `editor`, maupun `export`.
-- **Kriteria Lolos Uji**:
-  - Saat toast muncul di halaman kamera (misal pesan timer atau status shot `1/4`), tombol shutter `#btn-capture` dan kontrol di bawahnya tetap terlihat jelas dan dapat diklik tanpa halangan.
-
----
-
-### [x] Task 2: Pindahkan Preview Multi-Shot (2 & 4 Shoot) ke Bawah / Samping Kamera
-- **File Terkait**:
-  - `src/pages/camera.js`
   - `src/styles/camera.css`
-- **Spesifikasi Pengerjaan**:
-  1. Pada `src/pages/camera.js`:
-     - Keluarkan elemen `#strip-preview` (`.photo-strip-preview`) dari dalam `#camera-wrapper` agar tidak menjadi overlay di atas elemen `<video>`.
-     - Bungkus `#camera-wrapper` dan `#strip-preview` di dalam container `.camera-stage` (atau langsung di dalam `.camera-viewport`) sehingga keduanya dapat ditata berdampingan (desktop) atau bertumpuk vertikal (mobile).
-     - Pastikan `#shot-counter` tetap mudah terbaca tanpa mengganggu framing wajah di video.
-  2. Pada `src/styles/camera.css`:
-     - Hapus `position: absolute` pada `.photo-strip-preview` dan ubah menjadi flex layout normal di luar `#camera-wrapper`.
-     - **Desktop (`@media (min-width: 960px)` / `1024px`)**: Atur `.camera-viewport` / `.camera-stage` menjadi `flex-direction: row` sehingga `.photo-strip-preview` tampil vertikal (`flex-direction: column`) di **samping kanan** `#camera-wrapper`.
-     - **Mobile / Layar Sempit**: Atur menjadi `flex-direction: column` sehingga `.photo-strip-preview` tampil horizontal (`flex-direction: row`) rapi di **bawah** `#camera-wrapper` (di atas `.camera-controls`).
-     - Sesuaikan ukuran `.photo-strip-thumb` (misal rasio `4/3`, ukuran proporsional seperti `72px × 54px` atau `80px × 60px`) agar foto hasil bidikan terlihat jelas.
-- **Kriteria Lolos Uji**:
-  - Saat memilih mode `2 Shots` atau `4 Shots`, area video kamera tampil penuh 100% tanpa tertutup deretan thumbnail preview.
-  - Thumbnail preview tampil di samping kamera pada desktop dan di bawah kamera pada mobile dengan rasio proporsional.
-
----
-
-### [x] Task 3: Fitur Review & Retake Foto yang Dipilih Setelah Semua Shot Terambil
-- **File Terkait**:
   - `src/pages/camera.js`
-  - `src/styles/camera.css`
-  - `src/utils/icons.js` (opsional, jika menambah ikon retake/rotate/check)
 - **Spesifikasi Pengerjaan**:
-  1. **Manajemen State Review & Slot Aktif di `src/pages/camera.js`**:
-     - Tambahkan state `selectedRetakeIndex = null` (atau `activeSlotIndex`) dan status `isReviewComplete` (ketika seluruh `totalShots` terisi).
-     - Saat pengguna mengambil foto ke-`N` hingga `capturedPhotos.length === totalShots` (baik via tombol capture `#btn-capture` maupun upload `#file-upload-input`):
-       - **Jangan langsung auto-redirect** ke `editor`.
-       - Putar `playSuccessSound()` dan tampilkan toast informasi bahwa semua foto telah diambil dan pengguna bisa memilih foto untuk retake atau langsung lanjut ke editor.
-       - Munculkan kontrol aksi review (misal tombol **Continue to Editor** / `#btn-proceed` di area `.camera-controls` atau header/action bar, serta indikator instruksi retake).
-  2. **Mekanisme Memilih & Mengambil Ulang (Retake) Slot Tertentu**:
-     - Buat setiap `.photo-strip-thumb` yang sudah terisi foto dapat diklik (`cursor: pointer`).
-     - Saat user mengklik salah satu thumbnail (`data-index`):
-       - Tandai slot tersebut sebagai target retake aktif (`selectedRetakeIndex = index`) dengan kelas CSS `.selected-retake` (highlight border kontras tinggi + badge/ikon retake).
-       - Tampilkan toast singkat, misal: `Slot #${index + 1} selected — press Capture to retake`.
-       - Saat user menekan tombol `#btn-capture` (atau tombol Space), jalankan countdown (jika timer aktif) lalu **timpa** data pada `capturedPhotos[selectedRetakeIndex] = dataUrl` (bukan `push()` baru).
-       - Setelah retake selesai, reset `selectedRetakeIndex = null` (atau perbarui thumbnail pada slot tersebut secara real-time) dan pengguna tetap berada di mode review sampai menekan tombol lanjut ke editor.
-     - Untuk mode **Single Shot (`totalShots === 1`)**:
-       - Sediakan juga preview hasil foto + opsi **Retake** (mengambil ulang foto tunggal) dan **Next / Edit** agar alur review konsisten, atau pastikan UX retake tetap mulus untuk semua mode (`1`, `2`, `4` shots).
-  3. **Styling State Retake di `src/styles/camera.css`**:
-     - Tambahkan style interaktif pada `.photo-strip-thumb.filled` (hover state, overlay ikon retake kecil, dan border `.photo-strip-thumb.selected-retake` dengan efek pulsing/highlight monokrom putih).
-     - Tambahkan styling untuk tombol `#btn-proceed` (Continue to Editor) dan panel review kontrol di `.camera-controls`.
+  1. Pada `src/styles/camera.css`:
+     - Ubah `.camera-page` menjadi `height: 100dvh; max-height: 100dvh; overflow: hidden;` (fallback `100vh`).
+     - Atur `.camera-viewport` dengan `flex: 1; min-height: 0; overflow: hidden;` serta sesuaikan `max-height` pada `.camera-preview-wrapper` agar proporsional dan tidak mendorong `.camera-controls` keluar layar.
+     - Perkecil padding `.camera-header`, `.camera-controls`, dan ukuran `.photo-strip-preview` di mobile & desktop agar seluruh komponen muat dalam satu layar tanpa scroll.
+  2. Pada `src/pages/camera.js`:
+     - Hapus `#camera-review-bar` dan state `selectedRetakeIndex` dari `camera.js`.
+     - Setelah semua foto (`totalShots`) selesai diambil atau diunggah, langsung navigasi ke `'editor'` (`cleanupAndGo('editor', { photos: capturedPhotos, mode })`).
 - **Kriteria Lolos Uji**:
-  - Setelah mengambil foto ke-2 (mode 2 Shots) atau ke-4 (mode 4 Shots), aplikasi tidak langsung pindah halaman ke editor.
-  - Pengguna dapat mengklik thumbnail foto ke-1, ke-2, ke-3, atau ke-4 lalu menekan shutter untuk mengambil ulang hanya foto di slot tersebut.
-  - Foto di slot lain tidak berubah atau hilang saat salah satu slot di-retake.
-  - Menekan tombol **Continue / Next** membawa seluruh `capturedPhotos` terbaru (termasuk hasil retake) ke halaman `editor`.
+  - Di desktop maupun mobile, halaman kamera pas 1 layar penuh (`scrollHeight <= clientHeight`) dan tidak bisa di-scroll ke bawah.
+  - Setelah shot terakhir diambil, halaman langsung berpindah ke `editor.js`.
 
 ---
 
-### [x] Task 4: Validasi Build & Uji Alur Lengkap
+### [x] Task 2: Perbaikan Ukuran & Jarak Header Versi Mobile
+- **File Terkait**:
+  - `src/styles/editor.css`
+  - `src/styles/camera.css`
+  - `src/styles/export.css`
 - **Spesifikasi Pengerjaan**:
-  1. Jalankan `npm run build` dan pastikan build Vite selesai dengan exit code 0 tanpa error.
-  2. Verifikasi alur:
-     - Toast tidak menutupi tombol `#btn-capture`.
-     - Preview 2-shot dan 4-shot berada di luar video kamera (samping pada desktop, bawah pada mobile).
-     - Retake slot tertentu berfungsi dan hasil foto terbaru diteruskan dengan benar ke `editor` dan `export`.
+  1. Pada `@media (max-width: 640px)` di `src/styles/editor.css`, `camera.css`, dan `export.css`:
+     - Sesuaikan `padding` header (misal `var(--space-2) var(--space-3)`), `gap`, dan ukuran tombol/badge agar tidak saling menempel.
+     - Atur `.editor-title` / `.export-title` agar tetap proporsional (`font-size: var(--text-sm)`) dan badge mode tidak membuat baris header terlalu padat (misal menyederhanakan padding badge atau menyembunyikan teks sekunder yang tidak perlu di layar sangat sempit).
 - **Kriteria Lolos Uji**:
-  - `npm run build` exit code 0.
-  - Tidak ada console error pada alur capture, retake, upload, dan navigasi ke editor.
+  - Header pada halaman `editor.js`, `camera.js`, dan `export.js` di layar mobile (`360px–430px`) tampil lega, sejajar, dan tidak berhimpitan.
+
+---
+
+### [x] Task 3: Restrukturisasi Alur `editor.js` (Retake → Filter → Layout & Frame → Stiker & Teks)
+- **File Terkait**:
+  - `src/pages/editor.js`
+  - `src/styles/editor.css`
+  - `src/utils/photocard.js`
+  - `src/utils/canvas-utils.js`
+- **Spesifikasi Pengerjaan**:
+  1. **Tahap 1 — Retake Foto Terpilih di `editor.js`**:
+     - Tambahkan fitur untuk memilih slot foto (`#1`–`#4`) dan tombol **Retake** pada foto yang dipilih (membuka modal kamera cepat / live capture untuk mengganti slot foto tersebut secara langsung tanpa meninggalkan `editor.js`, atau retake via upload).
+  2. **Tahap 2 — Filter Foto**:
+     - Pertahankan pemilihan filter per slot foto maupun tombol **Apply Filter All**.
+  3. **Tahap 3 — Pilih Layout & Frame (Dipindah dari `export.js`)**:
+     - Pindahkan pemilih **Layout & Frame** (`LAYOUT_OPTIONS` sesuai jumlah foto), **Card Theme (Monochrome)** (`CARD_THEMES`), dan **Custom Caption / Memo** ke dalam tab/panel di `editor.js`.
+     - Kanvas preview di `editor.js` merender photocard sesuai layout, frame, dan tema yang dipilih.
+  4. **Tahap 4 — Edit Stiker & Teks di Atas Layout & Frame**:
+     - Stiker dan teks kustom ditempelkan langsung di atas kanvas layout & frame photocard yang sudah dipilih (bukan hanya di atas foto mentah sebelum di-layout).
+     - Saat tombol **Done** ditekan, `editor.js` mengkomposisikan photocard final (layout + frame + filter + stiker + teks) menjadi gambar final beresolusi tinggi (`finalPhotocard`) lalu mengirimkannya ke `export.js`.
+- **Kriteria Lolos Uji**:
+  - Pengguna dapat melakukan retake slot foto tertentu langsung di `editor.js`.
+  - Pengguna dapat memilih filter, lalu memilih layout/frame/tema/memo, lalu menempelkan stiker & teks langsung di atas layout/frame tersebut.
+
+---
+
+### [x] Task 4: Penyederhanaan Halaman `export.js`
+- **File Terkait**:
+  - `src/pages/export.js`
+  - `src/styles/export.css`
+- **Spesifikasi Pengerjaan**:
+  1. Hapus bagian **Choose Layout & Frame** (`.layout-section`), **Card Theme (Monochrome)**, dan **Custom Caption / Memo** (`.card-customizer`) dari `src/pages/export.js`.
+  2. `export.js` menerima hasil photocard final yang sudah fix dari `editor.js` dan langsung menampilkannya pada `#photocard-preview-img`.
+  3. Pertahankan hanya tombol aksi utama: **Download** (High-Res PNG + opsi download foto individual jika ada), **Print**, dan **Share**.
+- **Kriteria Lolos Uji**:
+  - Halaman `export.js` hanya menampilkan preview photocard final yang sudah jadi beserta tombol Download, Print, dan Share.
+
+---
+
+### [x] Task 5: Validasi Build & Uji Alur Lengkap
+- **Spesifikasi Pengerjaan**:
+  1. Jalankan `npm run build` dan pastikan selesai dengan exit code `0`.
+  2. Verifikasi seluruh alur dari `home` → `camera` (fit 1 layar) → `editor` (Retake → Filter → Layout/Frame → Stiker/Teks) → `export` (Preview Fix, Download, Print, Share).
+- **Kriteria Lolos Uji**:
+  - `npm run build` exit code `0` tanpa error.

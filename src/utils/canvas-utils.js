@@ -279,13 +279,88 @@ export function createThumbnail(sourceCanvas, size = 64) {
 }
 
 /**
+ * Draw a single sticker or custom text item onto a 2D canvas context
+ */
+function drawStickerOnContext(ctx, sticker, w, h, scaleRatio) {
+  const actualX = (sticker.x / 100) * w;
+  const actualY = (sticker.y / 100) * h;
+  const actualSize = (sticker.size || 48) * scaleRatio;
+
+  ctx.save();
+  ctx.translate(actualX, actualY);
+  if (sticker.rotation) {
+    ctx.rotate((sticker.rotation * Math.PI) / 180);
+  }
+
+  if (sticker.type === 'text') {
+    const font = sticker.font || "'Space Grotesk', sans-serif";
+    ctx.font = `600 ${actualSize}px ${font}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = sticker.color || '#ffffff';
+
+    // Subtle drop shadow for high contrast
+    ctx.shadowColor = sticker.color === '#000000' ? 'rgba(255, 255, 255, 0.7)' : 'rgba(0, 0, 0, 0.8)';
+    ctx.shadowBlur = 6;
+    ctx.fillText(sticker.content, 0, 0);
+  } else {
+    // Force monochrome on symbols & props
+    ctx.filter = 'grayscale(100%)';
+    ctx.font = `${actualSize}px "Space Grotesk", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(sticker.content, 0, 0);
+  }
+  ctx.restore();
+}
+
+/**
+ * Apply CSS filter to a photo DataURL and return a new filtered PNG DataURL
+ */
+export async function applyFilterToDataUrl(photoSrc, filterCSS = 'none') {
+  if (!filterCSS || filterCSS === 'none') {
+    return photoSrc;
+  }
+  const img = await loadImage(photoSrc);
+  const canvas = document.createElement('canvas');
+  const w = img.naturalWidth || img.width || 1280;
+  const h = img.naturalHeight || img.height || 960;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.filter = filterCSS;
+  ctx.drawImage(img, 0, 0, w, h);
+  ctx.restore();
+  return canvas.toDataURL('image/png', 0.96);
+}
+
+/**
+ * Composite stickers and custom text onto an already-rendered canvas (e.g. Photocard layout)
+ */
+export async function compositeStickersOnCanvas(sourceCanvas, stickers = [], displayWidth = 600) {
+  const canvas = document.createElement('canvas');
+  const w = sourceCanvas.width;
+  const h = sourceCanvas.height;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  ctx.drawImage(sourceCanvas, 0, 0);
+
+  const scaleRatio = displayWidth > 0 ? (w / displayWidth) : 1;
+  stickers.forEach((sticker) => {
+    drawStickerOnContext(ctx, sticker, w, h, scaleRatio);
+  });
+
+  const dataUrl = canvas.toDataURL('image/png', 0.98);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png', 0.98));
+  return { canvas, dataUrl, blob };
+}
+
+/**
  * Render composite photo (Base Image + Filter + Stickers)
- * @param {Object} options
- * @param {string} options.photoSrc - Base64 DataURL or Image URL
- * @param {string} [options.filterCSS] - CSS filter string (e.g. grayscale(100%))
- * @param {Array} [options.stickers] - Array of sticker objects { content, x, y, size, rotation }
- * @param {number} [options.displayWidth] - Canvas display width for scale ratio calculation
- * @returns {Promise<string>} High-resolution DataURL of the flattened composite image
  */
 export async function compositePhoto({ photoSrc, filterCSS = 'none', stickers = [], displayWidth = 600 }) {
   const img = await loadImage(photoSrc);
@@ -307,37 +382,7 @@ export async function compositePhoto({ photoSrc, filterCSS = 'none', stickers = 
   // 2. Draw stickers
   const scaleRatio = displayWidth > 0 ? (w / displayWidth) : 1;
   stickers.forEach((sticker) => {
-    const actualX = (sticker.x / 100) * w;
-    const actualY = (sticker.y / 100) * h;
-    const actualSize = (sticker.size || 48) * scaleRatio;
-
-    ctx.save();
-    ctx.translate(actualX, actualY);
-    if (sticker.rotation) {
-      ctx.rotate((sticker.rotation * Math.PI) / 180);
-    }
-
-    if (sticker.type === 'text') {
-      const font = sticker.font || "'Space Grotesk', sans-serif";
-      ctx.font = `600 ${actualSize}px ${font}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = sticker.color || '#ffffff';
-
-      // Subtle drop shadow for high contrast on photos
-      ctx.shadowColor = sticker.color === '#000000' ? 'rgba(255, 255, 255, 0.7)' : 'rgba(0, 0, 0, 0.8)';
-      ctx.shadowBlur = 6;
-      ctx.fillText(sticker.content, 0, 0);
-    } else {
-      // Force monochrome on symbols & props
-      ctx.filter = 'grayscale(100%)';
-      ctx.font = `${actualSize}px "Space Grotesk", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(sticker.content, 0, 0);
-    }
-    ctx.restore();
+    drawStickerOnContext(ctx, sticker, w, h, scaleRatio);
   });
 
   return canvas.toDataURL('image/png', 0.95);
