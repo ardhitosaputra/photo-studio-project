@@ -1,9 +1,9 @@
 /**
  * Interactive Canvas Editor Page
- * Restructured 4-Stage Workflow:
- * 1. Retake Photo (per-slot live camera retake or upload)
- * 2. Filter Photo (monochrome & noir presets, per-slot or apply all)
- * 3. Layout & Frame (Polaroid/Strip/Grid/Duo, monochrome card theme, custom memo)
+ * Layout-First Workflow:
+ * 1. Layout & Frame (Polaroid/Strip/Grid/Duo, monochrome card theme, custom memo)
+ * 2. Retake Photo (select slot from the layout & retake via camera modal or upload)
+ * 3. Filter Photo (monochrome & noir presets, per-slot or apply all, live inside frame)
  * 4. Stickers & Text (placed directly onto the assembled layout & frame)
  */
 
@@ -20,7 +20,7 @@ import {
   LAYOUT_OPTIONS,
   CAMERA_DEFAULTS,
 } from '../utils/constants.js';
-import { applyFilterToDataUrl, compositeStickersOnCanvas, loadImage } from '../utils/canvas-utils.js';
+import { applyFilterToDataUrl, compositeStickersOnCanvas } from '../utils/canvas-utils.js';
 import { renderPhotocard, CARD_THEMES } from '../utils/photocard.js';
 
 export function createEditorPage(data = {}) {
@@ -69,13 +69,14 @@ export function createEditorPage(data = {}) {
     (photoCount === 2 ? LAYOUT_OPTIONS[2] : (photoCount >= 4 ? LAYOUT_OPTIONS[4] : LAYOUT_OPTIONS[1]));
 
   let activeIndex = 0;
-  let activeTab = 'retake'; // 'retake' | 'filters' | 'layout' | 'stickers' | 'text'
+  let activeTab = 'layout'; // 'layout' | 'retake' | 'filters' | 'stickers' | 'text'
   let activeStickerCategory = 'symbols';
   let selectedStickerId = null;
   let isCompositing = false;
   let isRenderingLayout = false;
+  let pendingLayoutRender = false;
 
-  // Layout, Frame & Typography state (moved here from export.js)
+  // Layout, Frame & Typography state
   let selectedLayout = availableLayouts[0]?.id || 'polaroid';
   let selectedThemeId = 'white';
   let memoText = '';
@@ -88,14 +89,6 @@ export function createEditorPage(data = {}) {
   // Per-photo filter state & card-level stickers/text
   const photoEdits = rawPhotos.map(() => ({ filter: 'none' }));
   let cardStickers = []; // Placed directly on top of the assembled layout & frame
-
-  // Pre-load image elements for fast switching
-  const loadedImages = [];
-  rawPhotos.forEach((src, idx) => {
-    const img = new Image();
-    img.src = src;
-    loadedImages[idx] = img;
-  });
 
   page.innerHTML = `
     <!-- Header -->
@@ -114,60 +107,51 @@ export function createEditorPage(data = {}) {
       </button>
     </div>
 
-    <!-- Multi-slot Photo Selector (Visible on Retake & Filters steps) -->
-    ${rawPhotos.length > 1 ? `
-      <div class="photo-slot-bar" id="photo-slot-bar">
-        ${rawPhotos.map((src, i) => `
-          <div class="photo-slot-item ${i === activeIndex ? 'active' : ''}" data-index="${i}">
-            <img src="${src}" alt="Slot ${i + 1}" />
-            <span class="photo-slot-badge">#${i + 1}</span>
+    <!-- Workspace: Left/Center Photocard Preview + Right Sidebar (Desktop) / Bottom Drawer (Mobile) -->
+    <div class="editor-workspace">
+      <!-- Main Editor Canvas Area (Always shows assembled Layout & Frame) -->
+      <div class="editor-canvas-area" id="canvas-area">
+        <div class="editor-canvas-wrapper" id="canvas-wrapper">
+          <canvas id="editor-canvas"></canvas>
+          <div class="sticker-canvas" id="sticker-container"></div>
+        </div>
+      </div>
+
+      <!-- Editor Menu Sidebar (Right on Desktop, Bottom on Mobile) -->
+      <aside class="editor-sidebar">
+        <!-- Toolbar Tabs (Flow: Layout -> Retake -> Filters -> Stickers -> Text) -->
+        <div class="editor-toolbar">
+          <div class="toolbar">
+            <div class="toolbar-item ${activeTab === 'layout' ? 'active' : ''}" data-tab="layout">
+              ${icon('frame', 18)}
+              <span>Layout</span>
+            </div>
+            <div class="toolbar-item ${activeTab === 'retake' ? 'active' : ''}" data-tab="retake">
+              ${icon('retake', 18)}
+              <span>Retake</span>
+            </div>
+            <div class="toolbar-item ${activeTab === 'filters' ? 'active' : ''}" data-tab="filters">
+              ${icon('palette', 18)}
+              <span>Filters</span>
+            </div>
+            <div class="toolbar-item ${activeTab === 'stickers' ? 'active' : ''}" data-tab="stickers">
+              ${icon('sticker', 18)}
+              <span>Stickers</span>
+            </div>
+            <div class="toolbar-item ${activeTab === 'text' ? 'active' : ''}" data-tab="text">
+              ${icon('type', 18)}
+              <span>Text</span>
+            </div>
           </div>
-        `).join('')}
-        <button class="apply-all-btn" id="btn-apply-all-filter" title="Apply active filter to all photos">
-          Apply Filter All
-        </button>
-      </div>
-    ` : ''}
+        </div>
 
-    <!-- Main Editor Canvas Area -->
-    <div class="editor-canvas-area" id="canvas-area">
-      <div class="editor-canvas-wrapper" id="canvas-wrapper">
-        <canvas id="editor-canvas"></canvas>
-        <div class="sticker-canvas" id="sticker-container" style="display: none;"></div>
-      </div>
-    </div>
-
-    <!-- Bottom Drawer Panels -->
-    <div class="editor-panel open" id="editor-panel">
-      <div class="editor-panel-inner" id="panel-content">
-        <!-- Rendered dynamically depending on active tab -->
-      </div>
-    </div>
-
-    <!-- Toolbar (Flow: Retake -> Filters -> Layout -> Stickers -> Text) -->
-    <div class="editor-toolbar">
-      <div class="toolbar">
-        <div class="toolbar-item ${activeTab === 'retake' ? 'active' : ''}" data-tab="retake">
-          ${icon('retake', 18)}
-          <span>Retake</span>
+        <!-- Drawer / Sidebar Panel Content -->
+        <div class="editor-panel open" id="editor-panel">
+          <div class="editor-panel-inner" id="panel-content">
+            <!-- Rendered dynamically depending on active tab -->
+          </div>
         </div>
-        <div class="toolbar-item ${activeTab === 'filters' ? 'active' : ''}" data-tab="filters">
-          ${icon('palette', 18)}
-          <span>Filters</span>
-        </div>
-        <div class="toolbar-item ${activeTab === 'layout' ? 'active' : ''}" data-tab="layout">
-          ${icon('frame', 18)}
-          <span>Layout</span>
-        </div>
-        <div class="toolbar-item ${activeTab === 'stickers' ? 'active' : ''}" data-tab="stickers">
-          ${icon('sticker', 18)}
-          <span>Stickers</span>
-        </div>
-        <div class="toolbar-item ${activeTab === 'text' ? 'active' : ''}" data-tab="text">
-          ${icon('type', 18)}
-          <span>Text</span>
-        </div>
-      </div>
+      </aside>
     </div>
 
     <input type="file" id="retake-file-input" accept="image/*" style="display:none;" />
@@ -179,43 +163,21 @@ export function createEditorPage(data = {}) {
     const stickerContainer = page.querySelector('#sticker-container');
     const panel = page.querySelector('#editor-panel');
     const panelContent = page.querySelector('#panel-content');
-    const slotBar = page.querySelector('#photo-slot-bar');
     const retakeFileInput = page.querySelector('#retake-file-input');
 
-    const isCardMode = () => activeTab === 'layout' || activeTab === 'stickers' || activeTab === 'text';
+    const isStickerEditMode = () => activeTab === 'stickers' || activeTab === 'text';
 
     // Initial render
-    syncSlotBarVisibility();
     renderMainCanvas();
     renderStickerOverlay();
     renderPanel();
-
-    function syncSlotBarVisibility() {
-      if (slotBar) {
-        slotBar.style.display = isCardMode() ? 'none' : 'flex';
-      }
-      if (stickerContainer) {
-        stickerContainer.style.display = isCardMode() ? 'block' : 'none';
-      }
-    }
-
-    function updateSlotThumbnails() {
-      if (!slotBar) return;
-      slotBar.querySelectorAll('.photo-slot-item').forEach((el, i) => {
-        el.classList.toggle('active', i === activeIndex);
-        const imgEl = el.querySelector('img');
-        if (imgEl && rawPhotos[i]) {
-          imgEl.src = rawPhotos[i];
-        }
-      });
-    }
 
     // --- Keyboard Shortcuts ---
     const handleEditorKeyDown = (e) => {
       if (e.target.matches('input, textarea')) return;
 
       // Delete selected sticker/text
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedStickerId && isCardMode()) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedStickerId && isStickerEditMode()) {
         e.preventDefault();
         cardStickers = cardStickers.filter(s => s.id !== selectedStickerId);
         selectedStickerId = null;
@@ -231,13 +193,11 @@ export function createEditorPage(data = {}) {
         return;
       }
 
-      // 1-4 switch photo slot when in Retake or Filters mode
-      if (!isCardMode() && ['1', '2', '3', '4'].includes(e.key)) {
+      // 1-4 switch photo slot when in Retake or Filters tab
+      if ((activeTab === 'retake' || activeTab === 'filters') && ['1', '2', '3', '4'].includes(e.key)) {
         const slotIdx = parseInt(e.key, 10) - 1;
         if (slotIdx >= 0 && slotIdx < rawPhotos.length && slotIdx !== activeIndex) {
           activeIndex = slotIdx;
-          updateSlotThumbnails();
-          renderMainCanvas();
           renderPanel();
         }
       }
@@ -282,7 +242,7 @@ export function createEditorPage(data = {}) {
           memoText,
         });
 
-        const displayWidth = isCardMode() ? (canvas.clientWidth || 480) : 480;
+        const displayWidth = canvas.clientWidth || 480;
         const finalPhotocard = await compositeStickersOnCanvas(
           photocard.canvas,
           cardStickers,
@@ -308,29 +268,6 @@ export function createEditorPage(data = {}) {
       }
     });
 
-    // --- Photo Slot Switching ---
-    if (slotBar) {
-      slotBar.addEventListener('click', (e) => {
-        const item = e.target.closest('.photo-slot-item');
-        if (!item) return;
-
-        const newIndex = parseInt(item.dataset.index, 10);
-        if (newIndex === activeIndex) return;
-
-        activeIndex = newIndex;
-        updateSlotThumbnails();
-        renderMainCanvas();
-        renderPanel();
-      });
-
-      // Apply Filter to All
-      page.querySelector('#btn-apply-all-filter')?.addEventListener('click', () => {
-        const currentFilter = photoEdits[activeIndex].filter;
-        photoEdits.forEach(p => (p.filter = currentFilter));
-        showToast(`Filter applied to all ${rawPhotos.length} photos!`, 'success');
-      });
-    }
-
     // --- Replace Photo via File Upload ---
     retakeFileInput?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
@@ -344,10 +281,6 @@ export function createEditorPage(data = {}) {
 
     function replacePhotoAtSlot(index, dataUrl) {
       rawPhotos[index] = dataUrl;
-      const img = new Image();
-      img.src = dataUrl;
-      loadedImages[index] = img;
-      updateSlotThumbnails();
       renderMainCanvas();
       renderPanel();
     }
@@ -361,87 +294,69 @@ export function createEditorPage(data = {}) {
       if (activeTab === tab) {
         panel.classList.toggle('open');
       } else {
-        const wasCardMode = isCardMode();
         activeTab = tab;
         panel.classList.add('open');
         page.querySelectorAll('.toolbar-item').forEach(el => el.classList.remove('active'));
         item.classList.add('active');
 
-        syncSlotBarVisibility();
-        if (wasCardMode !== isCardMode()) {
-          renderMainCanvas();
+        if (!isStickerEditMode()) {
+          selectedStickerId = null;
         }
         renderStickerOverlay();
         renderPanel();
       }
     });
 
-    // --- Render Main Canvas (Individual Shot in Retake/Filters, Full Photocard in Layout/Stickers/Text) ---
+    // --- Render Main Canvas (Always renders assembled Photocard Layout & Frame) ---
     async function renderMainCanvas() {
-      if (isCardMode()) {
-        if (isRenderingLayout) return;
-        isRenderingLayout = true;
-        try {
-          const filteredPhotos = await getFilteredPhotos();
-          const photocard = await renderPhotocard({
-            photos: filteredPhotos,
-            layout: selectedLayout,
-            themeId: selectedThemeId,
-            memoText,
-          });
-          canvas.width = photocard.canvas.width;
-          canvas.height = photocard.canvas.height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(photocard.canvas, 0, 0);
-        } catch (err) {
-          console.error('Layout preview render error:', err);
-        } finally {
-          isRenderingLayout = false;
-        }
+      if (isRenderingLayout) {
+        pendingLayoutRender = true;
         return;
       }
-
-      const img = loadedImages[activeIndex];
-      if (!img || !img.complete) {
-        loadImage(rawPhotos[activeIndex]).then(loadedImg => {
-          loadedImages[activeIndex] = loadedImg;
-          if (!isCardMode()) renderMainCanvas();
+      isRenderingLayout = true;
+      try {
+        const filteredPhotos = await getFilteredPhotos();
+        const photocard = await renderPhotocard({
+          photos: filteredPhotos,
+          layout: selectedLayout,
+          themeId: selectedThemeId,
+          memoText,
         });
-        return;
+        canvas.width = photocard.canvas.width;
+        canvas.height = photocard.canvas.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(photocard.canvas, 0, 0);
+      } catch (err) {
+        console.error('Layout preview render error:', err);
+      } finally {
+        isRenderingLayout = false;
+        if (pendingLayoutRender) {
+          pendingLayoutRender = false;
+          renderMainCanvas();
+        }
       }
-
-      const w = img.naturalWidth || img.width || 1280;
-      const h = img.naturalHeight || img.height || 960;
-      canvas.width = w;
-      canvas.height = h;
-
-      const ctx = canvas.getContext('2d');
-      const edit = photoEdits[activeIndex];
-      const filterObj = FILTERS.find(f => f.id === edit.filter);
-
-      ctx.save();
-      if (filterObj && filterObj.css) {
-        ctx.filter = filterObj.css;
-      }
-      ctx.drawImage(img, 0, 0, w, h);
-      ctx.restore();
     }
 
     // --- Render Interactive Sticker & Text Overlay (on Layout/Frame) ---
     function renderStickerOverlay() {
       stickerContainer.innerHTML = '';
-      if (!isCardMode()) return;
+      const interactive = isStickerEditMode();
+      stickerContainer.classList.toggle('interactive', interactive);
 
       cardStickers.forEach((sticker) => {
         const el = document.createElement('div');
         const isText = sticker.type === 'text';
-        el.className = `sticker-item ${isText ? 'text-item' : ''} ${sticker.id === selectedStickerId ? 'selected' : ''}`;
+        const isSelected = interactive && sticker.id === selectedStickerId;
+        el.className = `sticker-item ${isText ? 'text-item' : ''} ${isSelected ? 'selected' : ''}`;
         el.dataset.id = sticker.id;
 
         el.style.left = `${sticker.x}%`;
         el.style.top = `${sticker.y}%`;
         el.style.transform = `translate(-50%, -50%) rotate(${sticker.rotation || 0}deg)`;
         el.style.fontSize = `${sticker.size || (isText ? 34 : 44)}px`;
+        if (!interactive) {
+          el.style.pointerEvents = 'none';
+        }
 
         if (isText) {
           el.innerHTML = `
@@ -459,7 +374,9 @@ export function createEditorPage(data = {}) {
           `;
         }
 
-        setupStickerInteractions(el, sticker, wrapper);
+        if (interactive) {
+          setupStickerInteractions(el, sticker, wrapper);
+        }
         stickerContainer.appendChild(el);
       });
     }
@@ -628,7 +545,6 @@ export function createEditorPage(data = {}) {
       showModal(`Retake Photo #${slotIndex + 1}`, modalBody);
       startModalStream();
 
-      // Ensure stream stops if user closes modal via X, backdrop, or Escape
       const modalOverlay = document.getElementById('modal-overlay');
       if (modalOverlay) {
         const observer = new MutationObserver(() => {
@@ -641,111 +557,64 @@ export function createEditorPage(data = {}) {
       }
     }
 
-    // --- Render Bottom Panel (Drawer Tabs) ---
+    // --- Helper: Slot Selector Strip for Retake & Filters inside Panel ---
+    function renderSlotSelectorHTML(includeApplyAll = false) {
+      if (rawPhotos.length <= 1) return '';
+      return `
+        <div class="panel-slot-selector" id="panel-slot-selector">
+          <div class="panel-slot-thumbs">
+            ${rawPhotos.map((src, i) => `
+              <button type="button" class="photo-slot-item ${i === activeIndex ? 'active' : ''}" data-slot="${i}" title="Select Shot #${i + 1}">
+                <img src="${src}" alt="Shot ${i + 1}" />
+                <span class="photo-slot-badge">#${i + 1}</span>
+              </button>
+            `).join('')}
+          </div>
+          ${includeApplyAll ? `
+            <button type="button" class="apply-all-btn" id="btn-apply-all-filter" title="Apply active filter to all photos">
+              Apply All
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // --- Render Panel Content (Sidebar on Desktop, Bottom Drawer on Mobile) ---
     function renderPanel() {
       const edit = photoEdits[activeIndex];
 
-      if (activeTab === 'retake') {
+      if (activeTab === 'layout') {
         panelContent.innerHTML = `
           <div class="editor-panel-header">
-            <span class="editor-panel-title">1. Retake Photo</span>
-            <span style="font-size: var(--text-xs); color: var(--text-muted);">Slot #${activeIndex + 1} of ${rawPhotos.length}</span>
-          </div>
-          <div class="retake-panel-content">
-            ${rawPhotos.length > 1 ? `
-              <div class="retake-slot-pills" id="retake-slot-pills">
-                ${rawPhotos.map((_, i) => `
-                  <button class="sticker-category-btn ${i === activeIndex ? 'active' : ''}" data-slot="${i}">
-                    Shot #${i + 1}
-                  </button>
-                `).join('')}
-              </div>
-            ` : ''}
-            <div class="retake-action-row">
-              <button class="btn btn-primary btn-sm" id="btn-open-retake-cam">
-                ${icon('camera', 16)} Retake Photo #${activeIndex + 1}
-              </button>
-              <button class="btn btn-secondary btn-sm" id="btn-replace-upload">
-                ${icon('upload', 16)} Replace from File
-              </button>
-            </div>
-          </div>
-        `;
-
-        panelContent.querySelector('#retake-slot-pills')?.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-slot]');
-          if (!btn) return;
-          activeIndex = parseInt(btn.dataset.slot, 10);
-          updateSlotThumbnails();
-          renderMainCanvas();
-          renderPanel();
-        });
-
-        panelContent.querySelector('#btn-open-retake-cam')?.addEventListener('click', () => {
-          openRetakeModal(activeIndex);
-        });
-
-        panelContent.querySelector('#btn-replace-upload')?.addEventListener('click', () => {
-          retakeFileInput?.click();
-        });
-
-      } else if (activeTab === 'filters') {
-        panelContent.innerHTML = `
-          <div class="editor-panel-header">
-            <span class="editor-panel-title">2. Photo Filters (${FILTERS.length})</span>
-            <span style="font-size: var(--text-xs); color: var(--text-muted);">Shot #${activeIndex + 1}</span>
-          </div>
-          <div class="filter-list" id="filter-list">
-            ${FILTERS.map(f => `
-              <div class="filter-item ${f.id === edit.filter ? 'active' : ''}" data-filter="${f.id}">
-                <div class="filter-thumb">
-                  <div style="width: 100%; height: 100%; background: var(--bg-surface-hover); filter: ${f.css || 'none'}; border-radius: var(--radius-md);">
-                    <img src="${rawPhotos[activeIndex]}" style="width: 100%; height: 100%; object-fit: cover;" />
-                  </div>
-                </div>
-                <span class="filter-name">${f.name}</span>
-              </div>
-            `).join('')}
-          </div>
-        `;
-
-        panelContent.querySelector('#filter-list')?.addEventListener('click', (e) => {
-          const item = e.target.closest('.filter-item');
-          if (!item) return;
-
-          edit.filter = item.dataset.filter;
-          panelContent.querySelectorAll('.filter-item').forEach(el => el.classList.remove('active'));
-          item.classList.add('active');
-          renderMainCanvas();
-        });
-
-      } else if (activeTab === 'layout') {
-        panelContent.innerHTML = `
-          <div class="editor-panel-header">
-            <span class="editor-panel-title">3. Layout &amp; Frame</span>
+            <span class="editor-panel-title">1. Layout &amp; Frame</span>
             <span style="font-size: var(--text-xs); color: var(--text-muted);">${photoCount} ${photoCount === 1 ? 'Shot' : 'Shots'}</span>
           </div>
           <div class="editor-layout-controls">
             <div class="editor-layout-options" id="editor-layout-options">
               ${availableLayouts.map(l => `
-                <button class="editor-layout-btn ${l.id === selectedLayout ? 'active' : ''}" data-layout="${l.id}">
+                <button type="button" class="editor-layout-btn ${l.id === selectedLayout ? 'active' : ''}" data-layout="${l.id}">
                   ${icon(l.iconName || 'frame', 18)}
                   <span>${l.name}</span>
                 </button>
               `).join('')}
             </div>
 
-            <div class="editor-theme-memo-row">
+            <div class="editor-section-sub">
+              <span class="customizer-label">Card Theme</span>
               <div class="theme-swatches" id="editor-theme-swatches">
                 ${CARD_THEMES.map(t => `
-                  <button class="theme-swatch ${t.id === selectedThemeId ? 'active' : ''}"
+                  <button type="button" class="theme-swatch ${t.id === selectedThemeId ? 'active' : ''}"
                           data-theme="${t.id}"
                           title="${t.name}"
                           style="background-color: ${t.bg}; border: 1px solid ${t.border};">
                   </button>
                 `).join('')}
               </div>
-              <input type="text" class="custom-text-input" id="editor-memo-input" placeholder="Caption / Memo (optional)" maxlength="45" value="${memoText}" />
+            </div>
+
+            <div class="editor-section-sub">
+              <span class="customizer-label">Caption / Memo (Optional)</span>
+              <input type="text" class="custom-text-input" id="editor-memo-input" placeholder="e.g. Noir moment ✦" maxlength="45" value="${memoText}" />
             </div>
           </div>
         `;
@@ -777,6 +646,86 @@ export function createEditorPage(data = {}) {
           }, 250);
         });
 
+      } else if (activeTab === 'retake') {
+        panelContent.innerHTML = `
+          <div class="editor-panel-header">
+            <span class="editor-panel-title">2. Retake Photo</span>
+            <span style="font-size: var(--text-xs); color: var(--text-muted);">Shot #${activeIndex + 1} of ${rawPhotos.length}</span>
+          </div>
+          <div class="retake-panel-content">
+            ${renderSlotSelectorHTML(false)}
+            <div class="retake-action-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-open-retake-cam">
+                ${icon('camera', 16)} Retake Shot #${activeIndex + 1}
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-replace-upload">
+                ${icon('upload', 16)} Replace File
+              </button>
+            </div>
+          </div>
+        `;
+
+        panelContent.querySelector('#panel-slot-selector')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-slot]');
+          if (!btn) return;
+          activeIndex = parseInt(btn.dataset.slot, 10);
+          renderPanel();
+        });
+
+        panelContent.querySelector('#btn-open-retake-cam')?.addEventListener('click', () => {
+          openRetakeModal(activeIndex);
+        });
+
+        panelContent.querySelector('#btn-replace-upload')?.addEventListener('click', () => {
+          retakeFileInput?.click();
+        });
+
+      } else if (activeTab === 'filters') {
+        panelContent.innerHTML = `
+          <div class="editor-panel-header">
+            <span class="editor-panel-title">3. Photo Filters</span>
+            <span style="font-size: var(--text-xs); color: var(--text-muted);">Shot #${activeIndex + 1}</span>
+          </div>
+          ${renderSlotSelectorHTML(true)}
+          <div class="filter-list" id="filter-list">
+            ${FILTERS.map(f => `
+              <div class="filter-item ${f.id === edit.filter ? 'active' : ''}" data-filter="${f.id}">
+                <div class="filter-thumb">
+                  <div style="width: 100%; height: 100%; background: var(--bg-surface-hover); filter: ${f.css || 'none'}; border-radius: var(--radius-md);">
+                    <img src="${rawPhotos[activeIndex]}" style="width: 100%; height: 100%; object-fit: cover;" />
+                  </div>
+                </div>
+                <span class="filter-name">${f.name}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+
+        panelContent.querySelector('#panel-slot-selector')?.addEventListener('click', (e) => {
+          const slotBtn = e.target.closest('[data-slot]');
+          if (slotBtn) {
+            activeIndex = parseInt(slotBtn.dataset.slot, 10);
+            renderPanel();
+            return;
+          }
+          if (e.target.closest('#btn-apply-all-filter')) {
+            const currentFilter = photoEdits[activeIndex].filter;
+            photoEdits.forEach(p => (p.filter = currentFilter));
+            renderMainCanvas();
+            showToast(`Filter applied to all ${rawPhotos.length} photos!`, 'success');
+          }
+        });
+
+        panelContent.querySelector('#filter-list')?.addEventListener('click', (e) => {
+          const item = e.target.closest('.filter-item');
+          if (!item) return;
+
+          edit.filter = item.dataset.filter;
+          panelContent.querySelectorAll('.filter-item').forEach(el => el.classList.remove('active'));
+          item.classList.add('active');
+          renderMainCanvas();
+        });
+
       } else if (activeTab === 'stickers') {
         const categoryList = Object.keys(STICKERS);
 
@@ -788,7 +737,7 @@ export function createEditorPage(data = {}) {
 
           <div class="sticker-categories" id="sticker-categories">
             ${categoryList.map(cat => `
-              <button class="sticker-category-btn ${cat === activeStickerCategory ? 'active' : ''}" data-category="${cat}">
+              <button type="button" class="sticker-category-btn ${cat === activeStickerCategory ? 'active' : ''}" data-category="${cat}">
                 ${cat.charAt(0).toUpperCase() + cat.slice(1)}
               </button>
             `).join('')}
@@ -840,14 +789,14 @@ export function createEditorPage(data = {}) {
           <div class="text-editor-controls">
             <div class="text-input-group">
               <input type="text" class="custom-text-input" id="custom-text-input" placeholder="Type text here..." maxlength="40" value="${textInputValue}" />
-              <button class="btn btn-primary btn-sm" id="btn-add-custom-text">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-custom-text">
                 ${icon('check', 16)} Add
               </button>
             </div>
 
             <div class="font-options-row" id="font-options-row">
               ${TEXT_FONTS.map(f => `
-                <button class="font-option-btn ${f.id === activeFontId ? 'active' : ''}" data-font="${f.id}" style="font-family: ${f.fontFamily};">
+                <button type="button" class="font-option-btn ${f.id === activeFontId ? 'active' : ''}" data-font="${f.id}" style="font-family: ${f.fontFamily};">
                   ${f.name}
                 </button>
               `).join('')}
@@ -856,8 +805,8 @@ export function createEditorPage(data = {}) {
             <div class="text-color-row">
               <span style="font-size: var(--text-xs); color: var(--text-secondary); font-weight: 500;">Color:</span>
               <div class="text-color-swatches" id="text-color-swatches">
-                <button class="text-color-btn ${activeTextColor === '#ffffff' ? 'active' : ''}" data-color="#ffffff" title="White" style="background: #ffffff;"></button>
-                <button class="text-color-btn ${activeTextColor === '#000000' ? 'active' : ''}" data-color="#000000" title="Black" style="background: #000000; border: 1px solid #555;"></button>
+                <button type="button" class="text-color-btn ${activeTextColor === '#ffffff' ? 'active' : ''}" data-color="#ffffff" title="White" style="background: #ffffff;"></button>
+                <button type="button" class="text-color-btn ${activeTextColor === '#000000' ? 'active' : ''}" data-color="#000000" title="Black" style="background: #000000; border: 1px solid #555;"></button>
               </div>
             </div>
           </div>

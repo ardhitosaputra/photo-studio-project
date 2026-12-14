@@ -1,6 +1,6 @@
-# 🛠️ Issue: Fit-to-Screen Camera, Responsive Mobile Header, & Restructured Editor-to-Export Flow
+# 🛠️ Issue: Editor Layout-First Flow, Live Frame Retake/Filter, & Desktop Right-Side Menu
 
-> **Scope**: Camera Viewport Sizing, Mobile Header Spacing, Editor Workflow Overhaul (Retake → Filter → Layout/Frame → Sticker/Text), & Simplified Export Page  
+> **Scope**: Editor UX Restructure, Live Photocard Canvas, & Responsive Right-Sidebar Layout  
 > **Target**: Modern Desktop & Mobile Web Browsers  
 > **Status**: ✅ **COMPLETED**  
 > **Assignee**: Programmer / AI Agent  
@@ -9,96 +9,58 @@
 
 ## 📌 Ringkasan Objektif
 
-1. **Camera Page Fit 1 Layar Penuh (Tanpa Vertical Scroll)**:
-   - Menyesuaikan ukuran komponen di halaman kamera (`.camera-page`, `.camera-viewport`, `.camera-preview-wrapper`, `.photo-strip-preview`, `.camera-controls`) agar pas tepat dalam 1 layar (`100dvh`) baik di desktop maupun mobile tanpa bisa di-scroll ke bawah.
-2. **Perbaikan Ukuran & Jarak Header Mobile (Terutama di `editor.js`)**:
-   - Menyesuaikan padding, ukuran font/ikon, dan jarak antar elemen pada `.editor-header`, `.camera-header`, dan `.export-header` di layar mobile (`<= 640px`) agar tidak terlihat rapat atau berhimpitan.
-3. **Pemindahan Fitur Retake ke `editor.js` & Alur Baru Editor**:
-   - Menghapus mode review/retake di `camera.js` sehingga setelah semua shot (`1`, `2`, atau `4`) terambil, pengguna langsung masuk ke `editor.js`.
-   - Mengubah alur di `editor.js` menjadi 4 tahap berurutan:
-     1. **Retake Foto** (memilih slot foto yang ingin diambil ulang).
-     2. **Filter Foto** (menerapkan filter monokrom/noir per foto atau semua foto).
-     3. **Pilih Layout & Frame** (memilih layout seperti Polaroid/Strip/Grid/Duo, tema kartu monokrom, dan caption/memo).
-     4. **Edit Stiker & Teks** (menempelkan stiker dan teks kustom langsung di atas hasil layout & frame yang sudah dipilih).
-4. **Penyederhanaan Halaman `export.js`**:
-   - Menghapus pilihan layout, card theme, dan custom caption dari `export.js` karena sudah dipindahkan ke `editor.js`.
-   - `export.js` hanya menampilkan preview final photocard yang sudah fix beserta tombol **Download**, **Print**, dan **Share**.
+1. **Tampilan Awal Editor Langsung Menampilkan Layout & Frame**:
+   - Saat memasuki `editor.js`, kanvas utama langsung menampilkan photocard yang sudah terpasang dalam **Layout & Frame** (tab default: `Layout`), bukan foto mentah satuan.
+2. **Alur Berurutan: Layout & Frame → Retake & Filter → Stiker & Teks**:
+   - **Tahap 1 — Layout & Frame**: Pengguna langsung memilih layout (`Polaroid`, `Minimal Card`, `Borderless`, `2-Cut Strip`, `Duo Split`, `4-Cut Strip`, `2×2 Grid`), tema warna monokrom, dan caption/memo.
+   - **Tahap 2 — Retake & Filter**: Pengguna memilih slot foto (`#1`–`#N`) yang ada pada layout/frame tersebut untuk melakukan **Retake** (via kamera modal / upload file) atau menerapkan **Filter** (per slot maupun `Apply Filter All`). Perubahan langsung terlihat secara real-time di dalam layout/frame.
+   - **Tahap 3 — Stiker & Teks**: Setelah layout, retake, dan filter selesai, pengguna dapat menempelkan **Stiker** dan **Teks** kustom langsung di atas layout & frame yang sudah dipilih.
+3. **Menu Editor di Sebelah Kanan Layar (Desktop) & Di Bawah (Mobile)**:
+   - Pada layar desktop (`>= 900px`), menu tab dan panel kontrol editor ditampilkan di **sebelah kanan** area preview layout/frame foto (split layout horizontal).
+   - Pada perangkat mobile/layar sempit (`< 900px`), menu tetap berada di **bawah** preview agar tetap nyaman dioperasikan dengan satu tangan.
 
 ---
 
 ## 📋 Task Checklist & Spesifikasi Teknis
 
-### [x] Task 1: Camera Page Fit 1 Layar (`100dvh`) Tanpa Scroll & Kembalikan Auto-Redirect
+### [x] Task 1: Kanvas Editor Selalu Menampilkan Layout/Frame & Urutan Tab Baru
 - **File Terkait**:
-  - `src/styles/camera.css`
-  - `src/pages/camera.js`
+  - `src/pages/editor.js`
 - **Spesifikasi Pengerjaan**:
-  1. Pada `src/styles/camera.css`:
-     - Ubah `.camera-page` menjadi `height: 100dvh; max-height: 100dvh; overflow: hidden;` (fallback `100vh`).
-     - Atur `.camera-viewport` dengan `flex: 1; min-height: 0; overflow: hidden;` serta sesuaikan `max-height` pada `.camera-preview-wrapper` agar proporsional dan tidak mendorong `.camera-controls` keluar layar.
-     - Perkecil padding `.camera-header`, `.camera-controls`, dan ukuran `.photo-strip-preview` di mobile & desktop agar seluruh komponen muat dalam satu layar tanpa scroll.
-  2. Pada `src/pages/camera.js`:
-     - Hapus `#camera-review-bar` dan state `selectedRetakeIndex` dari `camera.js`.
-     - Setelah semua foto (`totalShots`) selesai diambil atau diunggah, langsung navigasi ke `'editor'` (`cleanupAndGo('editor', { photos: capturedPhotos, mode })`).
+  1. Ubah tab default dari `'retake'` menjadi `'layout'` sehingga saat halaman editor dibuka, pengguna langsung memilih layout & frame dan melihat hasil photocard penuh.
+  2. Susun urutan tab toolbar menjadi:
+     - `Layout` → `Retake` → `Filters` → `Stickers` → `Text`
+  3. Ubah `renderMainCanvas()` agar **selalu merender photocard layout & frame** secara live di semua tab (`layout`, `retake`, `filters`, `stickers`, `text`), bukan beralih ke foto mentah satuan saat di tab `retake` atau `filters`.
+  4. Pada tab `retake` dan `filters`, tampilkan pemilih slot foto (`Shot #1`–`#N` beserta thumbnail mini) di dalam panel menu agar pengguna memilih foto yang ingin di-retake atau diberi filter berdasarkan foto yang ada pada layout/frame.
+  5. Pastikan `#sticker-container` tetap sinkron dengan kanvas layout/frame (interaktif saat di tab `stickers` & `text`, serta tetap tampil sebagai preview non-interaktif saat di tab lain agar pengguna melihat komposisi utuh).
 - **Kriteria Lolos Uji**:
-  - Di desktop maupun mobile, halaman kamera pas 1 layar penuh (`scrollHeight <= clientHeight`) dan tidak bisa di-scroll ke bawah.
-  - Setelah shot terakhir diambil, halaman langsung berpindah ke `editor.js`.
+  - Saat masuk `editor.js`, layout/frame langsung tampil dan tab aktif adalah `Layout`.
+  - Mengubah filter atau melakukan retake pada slot `#1`–`#N` langsung memperbarui foto di dalam layout/frame.
+  - Stiker dan teks tetap menempel akurat di atas layout/frame saat menekan **Done**.
 
 ---
 
-### [x] Task 2: Perbaikan Ukuran & Jarak Header Versi Mobile
-- **File Terkait**:
-  - `src/styles/editor.css`
-  - `src/styles/camera.css`
-  - `src/styles/export.css`
-- **Spesifikasi Pengerjaan**:
-  1. Pada `@media (max-width: 640px)` di `src/styles/editor.css`, `camera.css`, dan `export.css`:
-     - Sesuaikan `padding` header (misal `var(--space-2) var(--space-3)`), `gap`, dan ukuran tombol/badge agar tidak saling menempel.
-     - Atur `.editor-title` / `.export-title` agar tetap proporsional (`font-size: var(--text-sm)`) dan badge mode tidak membuat baris header terlalu padat (misal menyederhanakan padding badge atau menyembunyikan teks sekunder yang tidak perlu di layar sangat sempit).
-- **Kriteria Lolos Uji**:
-  - Header pada halaman `editor.js`, `camera.js`, dan `export.js` di layar mobile (`360px–430px`) tampil lega, sejajar, dan tidak berhimpitan.
-
----
-
-### [x] Task 3: Restrukturisasi Alur `editor.js` (Retake → Filter → Layout & Frame → Stiker & Teks)
+### [x] Task 2: Layout Menu Sebelah Kanan pada Desktop & Di Bawah pada Mobile
 - **File Terkait**:
   - `src/pages/editor.js`
   - `src/styles/editor.css`
-  - `src/utils/photocard.js`
-  - `src/utils/canvas-utils.js`
 - **Spesifikasi Pengerjaan**:
-  1. **Tahap 1 — Retake Foto Terpilih di `editor.js`**:
-     - Tambahkan fitur untuk memilih slot foto (`#1`–`#4`) dan tombol **Retake** pada foto yang dipilih (membuka modal kamera cepat / live capture untuk mengganti slot foto tersebut secara langsung tanpa meninggalkan `editor.js`, atau retake via upload).
-  2. **Tahap 2 — Filter Foto**:
-     - Pertahankan pemilihan filter per slot foto maupun tombol **Apply Filter All**.
-  3. **Tahap 3 — Pilih Layout & Frame (Dipindah dari `export.js`)**:
-     - Pindahkan pemilih **Layout & Frame** (`LAYOUT_OPTIONS` sesuai jumlah foto), **Card Theme (Monochrome)** (`CARD_THEMES`), dan **Custom Caption / Memo** ke dalam tab/panel di `editor.js`.
-     - Kanvas preview di `editor.js` merender photocard sesuai layout, frame, dan tema yang dipilih.
-  4. **Tahap 4 — Edit Stiker & Teks di Atas Layout & Frame**:
-     - Stiker dan teks kustom ditempelkan langsung di atas kanvas layout & frame photocard yang sudah dipilih (bukan hanya di atas foto mentah sebelum di-layout).
-     - Saat tombol **Done** ditekan, `editor.js` mengkomposisikan photocard final (layout + frame + filter + stiker + teks) menjadi gambar final beresolusi tinggi (`finalPhotocard`) lalu mengirimkannya ke `export.js`.
+  1. Bungkus `.editor-canvas-area` dan container menu (`.editor-sidebar` yang memuat `.editor-toolbar` + `.editor-panel`) di dalam `.editor-workspace`.
+  2. Pada `@media (min-width: 900px)` di `src/styles/editor.css`:
+     - Atur `.editor-workspace` menjadi `display: flex; flex-direction: row; flex: 1; min-height: 0; overflow: hidden;`.
+     - `.editor-canvas-area` menempati sisi kiri (`flex: 1`) dengan preview layout/frame terpusat.
+     - `.editor-sidebar` berada di **samping kanan** (`width: 380px;` / `400px`, `border-left: 1px solid var(--glass-border)`, `background: var(--bg-secondary)`), menampilkan toolbar tab di bagian atas sidebar dan isi panel di bawahnya dengan scroll vertikal internal jika perlu.
+  3. Pada layar `< 900px` (tablet & mobile):
+     - `.editor-workspace` tetap `flex-direction: column` sehingga panel & toolbar berada di **bawah** preview layout/frame.
 - **Kriteria Lolos Uji**:
-  - Pengguna dapat melakukan retake slot foto tertentu langsung di `editor.js`.
-  - Pengguna dapat memilih filter, lalu memilih layout/frame/tema/memo, lalu menempelkan stiker & teks langsung di atas layout/frame tersebut.
+  - Di desktop (`>= 900px`), preview layout/frame berada di kiri dan seluruh menu editor berada di sebelah kanan layar.
+  - Di mobile (`< 900px`), menu tetap berada di bawah preview dengan spacing yang rapi.
 
 ---
 
-### [x] Task 4: Penyederhanaan Halaman `export.js`
-- **File Terkait**:
-  - `src/pages/export.js`
-  - `src/styles/export.css`
-- **Spesifikasi Pengerjaan**:
-  1. Hapus bagian **Choose Layout & Frame** (`.layout-section`), **Card Theme (Monochrome)**, dan **Custom Caption / Memo** (`.card-customizer`) dari `src/pages/export.js`.
-  2. `export.js` menerima hasil photocard final yang sudah fix dari `editor.js` dan langsung menampilkannya pada `#photocard-preview-img`.
-  3. Pertahankan hanya tombol aksi utama: **Download** (High-Res PNG + opsi download foto individual jika ada), **Print**, dan **Share**.
-- **Kriteria Lolos Uji**:
-  - Halaman `export.js` hanya menampilkan preview photocard final yang sudah jadi beserta tombol Download, Print, dan Share.
-
----
-
-### [x] Task 5: Validasi Build & Uji Alur Lengkap
+### [x] Task 3: Validasi Build & Uji Alur Lengkap
 - **Spesifikasi Pengerjaan**:
   1. Jalankan `npm run build` dan pastikan selesai dengan exit code `0`.
-  2. Verifikasi seluruh alur dari `home` → `camera` (fit 1 layar) → `editor` (Retake → Filter → Layout/Frame → Stiker/Teks) → `export` (Preview Fix, Download, Print, Share).
+  2. Verifikasi alur `home` → `camera` → `editor` (`Layout` → `Retake` → `Filters` → `Stickers` → `Text`) → `export` (Preview Fix, Download, Print, Share).
 - **Kriteria Lolos Uji**:
   - `npm run build` exit code `0` tanpa error.
