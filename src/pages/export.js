@@ -70,40 +70,56 @@ export function createExportPage(data = {}) {
       </button>
     </div>
 
-    <!-- Content -->
-    <div class="export-content">
-      <!-- Fixed Photocard Preview Container (Print Target) -->
-      <div class="export-preview print-content" id="export-preview-card" style="display: flex; justify-content: center; background: transparent; box-shadow: none; border: none;">
-        <img id="photocard-preview-img" src="${finalPhotocard.dataUrl}" alt="Final Photocard" style="max-width: 100%; max-height: 70vh; border-radius: var(--radius-xl); box-shadow: var(--shadow-xl); object-fit: contain;" />
+    <!-- Workspace: Left/Center Photocard Preview + Right Sidebar (Desktop) / Bottom Actions (Mobile) -->
+    <div class="export-workspace">
+      <div class="export-preview-area">
+        <!-- Fixed Photocard Preview Container (Print Target) -->
+        <div class="export-preview print-content" id="export-preview-card" style="display: flex; justify-content: center; background: transparent; box-shadow: none; border: none;">
+          <img id="photocard-preview-img" src="${finalPhotocard.dataUrl}" alt="Final Photocard" />
+        </div>
       </div>
 
-      <!-- Action Buttons Grid -->
-      <div class="export-actions no-print">
-        <button class="export-action-btn" id="btn-download" title="Save Photocard PNG">
-          <div class="export-action-icon download">${icon('download', 24)}</div>
-          <div class="export-action-label">Download</div>
-          <div class="export-action-desc">High-Res PNG</div>
-        </button>
+      <!-- Export & Share Sidebar -->
+      <aside class="export-sidebar no-print">
+        <div class="export-sidebar-header">
+          <span class="export-sidebar-title">Export &amp; Share</span>
+          <span class="export-sidebar-sub">Your photocard is ready</span>
+        </div>
 
-        <button class="export-action-btn" id="btn-print" title="Print physical photocard">
-          <div class="export-action-icon print">${icon('printer', 24)}</div>
-          <div class="export-action-label">Print</div>
-          <div class="export-action-desc">Print Ready</div>
-        </button>
+        <!-- Action Buttons Grid -->
+        <div class="export-actions">
+          <button class="export-action-btn" id="btn-download" title="Save Photocard PNG">
+            <div class="export-action-icon download">${icon('download', 22)}</div>
+            <div class="export-action-text">
+              <div class="export-action-label">Download</div>
+              <div class="export-action-desc">High-Res PNG</div>
+            </div>
+          </button>
 
-        <button class="export-action-btn" id="btn-share" title="Share to social media">
-          <div class="export-action-icon share">${icon('share', 24)}</div>
-          <div class="export-action-label">Share</div>
-          <div class="export-action-desc">Socials &amp; Copy</div>
-        </button>
-      </div>
+          <button class="export-action-btn" id="btn-print" title="Print physical photocard">
+            <div class="export-action-icon print">${icon('printer', 22)}</div>
+            <div class="export-action-text">
+              <div class="export-action-label">Print</div>
+              <div class="export-action-desc">Print Ready</div>
+            </div>
+          </button>
 
-      <!-- Secondary Download: Individual Raw Photos -->
-      ${photoCount > 1 ? `
-        <button class="secondary-download-btn no-print" id="btn-download-individual">
-          Download individual photos separately (${photoCount} photos)
-        </button>
-      ` : ''}
+          <button class="export-action-btn" id="btn-share" title="Share to social media">
+            <div class="export-action-icon share">${icon('share', 22)}</div>
+            <div class="export-action-text">
+              <div class="export-action-label">Share</div>
+              <div class="export-action-desc">Socials &amp; Copy</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Secondary Download: Individual Raw Photos -->
+        ${photoCount > 1 ? `
+          <button class="secondary-download-btn" id="btn-download-individual">
+            Download individual photos (${photoCount} shots)
+          </button>
+        ` : ''}
+      </aside>
     </div>
   `;
 

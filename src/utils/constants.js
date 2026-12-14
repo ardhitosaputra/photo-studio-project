@@ -87,7 +87,7 @@ export const LAYOUT_OPTIONS = {
 
 // Camera defaults
 export const CAMERA_DEFAULTS = {
-  countdown: 3,
+  countdown: 0,
   facingMode: 'user',
   width: 1280,
   height: 960,

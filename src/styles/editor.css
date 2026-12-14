@@ -5,7 +5,10 @@
 .editor-page {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
   background: var(--bg-primary);
 }
 
@@ -344,16 +347,25 @@
     display: none;
   }
 
+  .editor-canvas-area {
+    padding: var(--space-2) var(--space-3);
+  }
+
   .editor-canvas-wrapper {
-    max-height: 48vh;
+    max-height: 100%;
   }
 
   .editor-canvas-wrapper canvas {
-    max-height: 48vh;
+    max-height: calc(100dvh - 335px);
   }
 
   .editor-panel.open {
-    max-height: 250px;
+    max-height: 215px;
+    overflow-y: auto;
+  }
+
+  .editor-panel-inner {
+    padding: var(--space-3) var(--space-3) var(--space-4);
   }
 
   .filter-thumb {
@@ -721,7 +733,7 @@
 
   .editor-sidebar {
     flex-direction: column;
-    width: 390px;
+    width: 360px;
     border-left: 1px solid var(--glass-border);
     background: var(--bg-secondary);
     overflow: hidden;

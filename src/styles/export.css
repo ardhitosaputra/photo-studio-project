@@ -5,7 +5,10 @@
 .export-page {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
   background: var(--bg-primary);
 }
 
@@ -44,22 +47,118 @@
   overflow-y: auto;
 }
 
+/* --- Export Workspace (Split on Desktop, Stacked on Mobile) --- */
+.export-workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.export-preview-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3) var(--space-4);
+  overflow: hidden;
+}
+
+.export-sidebar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--glass-border);
+  flex-shrink: 0;
+}
+
+.export-sidebar-header {
+  display: none;
+}
+
 /* --- Preview Area --- */
 .export-preview {
-  max-width: 480px;
-  width: 100%;
-  border-radius: var(--radius-2xl);
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  box-shadow: var(--shadow-xl);
-  background: var(--bg-surface);
-  border: 1px solid var(--glass-border);
   animation: scaleIn var(--duration-slow) var(--ease-spring) both;
 }
 
 .export-preview img,
 .export-preview canvas {
-  width: 100%;
+  max-width: 100%;
+  max-height: calc(100dvh - 230px);
+  width: auto;
+  height: auto;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  object-fit: contain;
   display: block;
+}
+
+@media (min-width: 900px) {
+  .export-workspace {
+    flex-direction: row;
+  }
+
+  .export-preview-area {
+    padding: var(--space-6);
+  }
+
+  .export-preview img,
+  .export-preview canvas {
+    max-height: calc(100dvh - 110px);
+  }
+
+  .export-sidebar {
+    width: 360px;
+    border-top: none;
+    border-left: 1px solid var(--glass-border);
+    padding: var(--space-6);
+    justify-content: center;
+    align-items: stretch;
+    gap: var(--space-5);
+  }
+
+  .export-sidebar-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .export-sidebar-title {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .export-sidebar-sub {
+    font-size: var(--text-xs);
+    color: var(--text-secondary);
+  }
+
+  .export-sidebar .export-actions {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  .export-sidebar .export-action-btn {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: var(--space-3) var(--space-4);
+    gap: var(--space-3);
+    text-align: left;
+  }
 }
 
 /* --- Layout Selector --- */

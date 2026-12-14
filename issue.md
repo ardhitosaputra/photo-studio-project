@@ -1,6 +1,6 @@
-# 🛠️ Issue: Editor Layout-First Flow, Live Frame Retake/Filter, & Desktop Right-Side Menu
+# 🛠️ Issue: Default Timer 0s, Refined Editor Menu, Right-Side Export Actions, & No-Scroll Mobile UI
 
-> **Scope**: Editor UX Restructure, Live Photocard Canvas, & Responsive Right-Sidebar Layout  
+> **Scope**: Camera Default Timer, Editor Menu Ergonomics, Export Split Layout, & Mobile `100dvh` Fit-to-Screen  
 > **Target**: Modern Desktop & Mobile Web Browsers  
 > **Status**: ✅ **COMPLETED**  
 > **Assignee**: Programmer / AI Agent  
@@ -9,58 +9,67 @@
 
 ## 📌 Ringkasan Objektif
 
-1. **Tampilan Awal Editor Langsung Menampilkan Layout & Frame**:
-   - Saat memasuki `editor.js`, kanvas utama langsung menampilkan photocard yang sudah terpasang dalam **Layout & Frame** (tab default: `Layout`), bukan foto mentah satuan.
-2. **Alur Berurutan: Layout & Frame → Retake & Filter → Stiker & Teks**:
-   - **Tahap 1 — Layout & Frame**: Pengguna langsung memilih layout (`Polaroid`, `Minimal Card`, `Borderless`, `2-Cut Strip`, `Duo Split`, `4-Cut Strip`, `2×2 Grid`), tema warna monokrom, dan caption/memo.
-   - **Tahap 2 — Retake & Filter**: Pengguna memilih slot foto (`#1`–`#N`) yang ada pada layout/frame tersebut untuk melakukan **Retake** (via kamera modal / upload file) atau menerapkan **Filter** (per slot maupun `Apply Filter All`). Perubahan langsung terlihat secara real-time di dalam layout/frame.
-   - **Tahap 3 — Stiker & Teks**: Setelah layout, retake, dan filter selesai, pengguna dapat menempelkan **Stiker** dan **Teks** kustom langsung di atas layout & frame yang sudah dipilih.
-3. **Menu Editor di Sebelah Kanan Layar (Desktop) & Di Bawah (Mobile)**:
-   - Pada layar desktop (`>= 900px`), menu tab dan panel kontrol editor ditampilkan di **sebelah kanan** area preview layout/frame foto (split layout horizontal).
-   - Pada perangkat mobile/layar sempit (`< 900px`), menu tetap berada di **bawah** preview agar tetap nyaman dioperasikan dengan satu tangan.
+1. **Default Timer Kamera Diubah Menjadi `0` (Off)**:
+   - Mengubah nilai default `CAMERA_DEFAULTS.countdown` di `src/utils/constants.js` dari `3` menjadi `0`, sehingga saat membuka `camera.js` tombol timer otomatis menampilkan `Off` (jepretan instan).
+2. **Penyempurnaan Ukuran & Tampilan Menu `editor.js`**:
+   - Menyesuaikan ukuran, padding, dan tata letak tombol/opsi pada menu `.editor-sidebar` agar lebih nyaman dan mudah digunakan di desktop maupun mobile.
+3. **Opsi Export/Berbagi di Sebelah Kanan Photocard pada `export.js`**:
+   - Mengubah tata letak `export.js` di layar desktop (`>= 900px`) agar sejajar dengan `editor.js`: preview photocard final berada di kiri/tengah dan panel aksi (**Download**, **Print**, **Share**, serta unduh foto individual) berada di **sebelah kanan**.
+4. **Tampilan Mobile Fit 1 Layar (`100dvh`) Tanpa Scroll ke Bawah**:
+   - Menyesuaikan tinggi dan proporsi komponen pada `home.css`, `editor.css`, dan `export.css` (melengkapi `camera.css`) agar seluruh halaman muat dalam 1 layar penuh di perangkat mobile tanpa perlu scroll ke bawah.
 
 ---
 
 ## 📋 Task Checklist & Spesifikasi Teknis
 
-### [x] Task 1: Kanvas Editor Selalu Menampilkan Layout/Frame & Urutan Tab Baru
+### [x] Task 1: Ubah Default Timer Kamera Menjadi `0` (Off)
 - **File Terkait**:
-  - `src/pages/editor.js`
+  - `src/utils/constants.js`
+  - `src/pages/camera.js`
 - **Spesifikasi Pengerjaan**:
-  1. Ubah tab default dari `'retake'` menjadi `'layout'` sehingga saat halaman editor dibuka, pengguna langsung memilih layout & frame dan melihat hasil photocard penuh.
-  2. Susun urutan tab toolbar menjadi:
-     - `Layout` → `Retake` → `Filters` → `Stickers` → `Text`
-  3. Ubah `renderMainCanvas()` agar **selalu merender photocard layout & frame** secara live di semua tab (`layout`, `retake`, `filters`, `stickers`, `text`), bukan beralih ke foto mentah satuan saat di tab `retake` atau `filters`.
-  4. Pada tab `retake` dan `filters`, tampilkan pemilih slot foto (`Shot #1`–`#N` beserta thumbnail mini) di dalam panel menu agar pengguna memilih foto yang ingin di-retake atau diberi filter berdasarkan foto yang ada pada layout/frame.
-  5. Pastikan `#sticker-container` tetap sinkron dengan kanvas layout/frame (interaktif saat di tab `stickers` & `text`, serta tetap tampil sebagai preview non-interaktif saat di tab lain agar pengguna melihat komposisi utuh).
+  1. Ubah `CAMERA_DEFAULTS.countdown` di `src/utils/constants.js` dari `3` menjadi `0`.
+  2. Pastikan `#btn-timer` di `src/pages/camera.js` menampilkan badge `Off` saat pertama kali dimuat dan tetap dapat diklik untuk memutar opsi `Off` → `3s` → `5s` → `10s` → `Off`.
 - **Kriteria Lolos Uji**:
-  - Saat masuk `editor.js`, layout/frame langsung tampil dan tab aktif adalah `Layout`.
-  - Mengubah filter atau melakukan retake pada slot `#1`–`#N` langsung memperbarui foto di dalam layout/frame.
-  - Stiker dan teks tetap menempel akurat di atas layout/frame saat menekan **Done**.
+  - Saat masuk halaman kamera, badge tombol timer langsung bertuliskan `Off` dan pengambilan foto berlangsung instan tanpa countdown 3 detik.
 
 ---
 
-### [x] Task 2: Layout Menu Sebelah Kanan pada Desktop & Di Bawah pada Mobile
+### [x] Task 2: Penyempurnaan Ukuran Menu `editor.js` & Fit-to-Screen Mobile (`100dvh`)
 - **File Terkait**:
-  - `src/pages/editor.js`
   - `src/styles/editor.css`
 - **Spesifikasi Pengerjaan**:
-  1. Bungkus `.editor-canvas-area` dan container menu (`.editor-sidebar` yang memuat `.editor-toolbar` + `.editor-panel`) di dalam `.editor-workspace`.
-  2. Pada `@media (min-width: 900px)` di `src/styles/editor.css`:
-     - Atur `.editor-workspace` menjadi `display: flex; flex-direction: row; flex: 1; min-height: 0; overflow: hidden;`.
-     - `.editor-canvas-area` menempati sisi kiri (`flex: 1`) dengan preview layout/frame terpusat.
-     - `.editor-sidebar` berada di **samping kanan** (`width: 380px;` / `400px`, `border-left: 1px solid var(--glass-border)`, `background: var(--bg-secondary)`), menampilkan toolbar tab di bagian atas sidebar dan isi panel di bawahnya dengan scroll vertikal internal jika perlu.
-  3. Pada layar `< 900px` (tablet & mobile):
-     - `.editor-workspace` tetap `flex-direction: column` sehingga panel & toolbar berada di **bawah** preview layout/frame.
+  1. Pada `.editor-sidebar` di desktop (`>= 900px`):
+     - Sesuaikan lebar (`width: 360px`–`380px`), padding panel, dan ukuran item agar lebih ringkas, jelas, dan mudah dijangkau.
+  2. Pada mobile (`< 900px`):
+     - Atur `.editor-page` menjadi `height: 100vh; height: 100dvh; max-height: 100dvh; overflow: hidden;`.
+     - Atur `.editor-canvas-area` dengan `flex: 1; min-height: 0;` dan `.editor-canvas-wrapper` menyesuaikan sisa tinggi layar agar tidak mendorong menu keluar layar.
+     - Batasi tinggi `.editor-panel.open` secara proporsional (`max-height: 220px; overflow-y: auto;`) agar seluruh halaman editor pas 1 layar tanpa scroll halaman.
 - **Kriteria Lolos Uji**:
-  - Di desktop (`>= 900px`), preview layout/frame berada di kiri dan seluruh menu editor berada di sebelah kanan layar.
-  - Di mobile (`< 900px`), menu tetap berada di bawah preview dengan spacing yang rapi.
+  - Di mobile, halaman `editor.js` tidak bisa di-scroll ke bawah dan seluruh menu tetap mudah diakses.
 
 ---
 
-### [x] Task 3: Validasi Build & Uji Alur Lengkap
+### [x] Task 3: Pindahkan Pilihan Berbagi/Export ke Sebelah Kanan Photocard & Fit Mobile (`100dvh`)
+- **File Terkait**:
+  - `src/pages/export.js`
+  - `src/styles/export.css`
 - **Spesifikasi Pengerjaan**:
-  1. Jalankan `npm run build` dan pastikan selesai dengan exit code `0`.
-  2. Verifikasi alur `home` → `camera` → `editor` (`Layout` → `Retake` → `Filters` → `Stickers` → `Text`) → `export` (Preview Fix, Download, Print, Share).
+  1. Bungkus preview photocard (`.export-preview-area`) dan panel aksi (`.export-sidebar` berisi **Download**, **Print**, **Share**, dan tombol unduh individual) di dalam `.export-workspace`.
+  2. Pada desktop (`>= 900px`):
+     - `.export-workspace` menggunakan `flex-direction: row` dengan preview photocard di kiri (`flex: 1`) dan `.export-sidebar` di **sebelah kanan** (`width: 360px`–`380px`, `border-left: 1px solid var(--glass-border)`), konsisten dengan `editor.js`.
+  3. Pada mobile (`< 900px`):
+     - `.export-page` menggunakan `height: 100dvh; max-height: 100dvh; overflow: hidden;` dengan preview photocard (`flex: 1; min-height: 0;`) di atas dan tombol aksi di bawah tanpa scroll halaman.
+- **Kriteria Lolos Uji**:
+  - Di desktop, tombol Download, Print, dan Share berada di sebelah kanan preview photocard.
+  - Di mobile, seluruh halaman export pas dalam 1 layar tanpa scroll ke bawah.
+
+---
+
+### [x] Task 4: Penyesuaian Mobile `home.css` & Validasi Build
+- **File Terkait**:
+  - `src/styles/home.css`
+- **Spesifikasi Pengerjaan**:
+  1. Pastikan `.home-page` di mobile (`<= 640px`) menggunakan `min-height: 100dvh; height: 100dvh; overflow: hidden;` dengan padding/margin yang ringkas agar tidak perlu scroll ke bawah.
+  2. Jalankan `npm run build` dan pastikan selesai dengan exit code `0`.
 - **Kriteria Lolos Uji**:
   - `npm run build` exit code `0` tanpa error.
