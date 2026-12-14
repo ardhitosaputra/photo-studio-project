@@ -717,9 +717,9 @@
   }
 
   .editor-canvas-area {
-    flex: 1;
+    flex: 1 1 33.333%;
     min-width: 0;
-    padding: var(--space-6);
+    padding: var(--space-4);
   }
 
   .editor-canvas-wrapper {
@@ -733,7 +733,8 @@
 
   .editor-sidebar {
     flex-direction: column;
-    width: 360px;
+    flex: 2 1 66.667%;
+    min-width: 0;
     border-left: 1px solid var(--glass-border);
     background: var(--bg-secondary);
     overflow: hidden;

@@ -111,7 +111,9 @@
   }
 
   .export-preview-area {
-    padding: var(--space-6);
+    flex: 1 1 33.333%;
+    min-width: 0;
+    padding: var(--space-4);
   }
 
   .export-preview img,
@@ -120,13 +122,20 @@
   }
 
   .export-sidebar {
-    width: 360px;
+    flex: 2 1 66.667%;
+    min-width: 0;
     border-top: none;
     border-left: 1px solid var(--glass-border);
-    padding: var(--space-6);
+    padding: var(--space-8);
     justify-content: center;
-    align-items: stretch;
+    align-items: center;
     gap: var(--space-5);
+  }
+
+  .export-sidebar-header,
+  .export-sidebar .export-actions {
+    width: 100%;
+    max-width: 520px;
   }
 
   .export-sidebar-header {
