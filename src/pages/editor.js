@@ -1,4 +1,3 @@
-
 /**
  * Interactive Canvas Editor Page
  * Layout-First Workflow:
@@ -116,13 +115,6 @@ export function createEditorPage(data = {}) {
           <canvas id="editor-canvas"></canvas>
           <div class="sticker-canvas" id="sticker-container"></div>
         </div>
-
-        <!-- Preview Zoom Controls -->
-        <div class="canvas-zoom-controls" aria-label="Preview zoom controls">
-          <button type="button" id="btn-zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
-          <button type="button" id="btn-zoom-reset" title="Reset zoom" aria-label="Reset zoom">100%</button>
-          <button type="button" id="btn-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
-        </div>
       </div>
 
       <!-- Editor Menu Sidebar (Right on Desktop, Bottom on Mobile) -->
@@ -172,90 +164,6 @@ export function createEditorPage(data = {}) {
     const panel = page.querySelector('#editor-panel');
     const panelContent = page.querySelector('#panel-content');
     const retakeFileInput = page.querySelector('#retake-file-input');
-
-    // --- Preview Zoom & Pan ---
-    let previewZoom = 1;
-    let panX = 0;
-    let panY = 0;
-    let isPanning = false;
-    let panPointerId = null;
-    let startMouseX = 0;
-    let startMouseY = 0;
-    let startPanX = 0;
-    let startPanY = 0;
-
-    const MIN_ZOOM = 0.4;
-    const MAX_ZOOM = 2;
-    const ZOOM_STEP = 0.1;
-
-    const zoomInBtn = page.querySelector('#btn-zoom-in');
-    const zoomOutBtn = page.querySelector('#btn-zoom-out');
-    const zoomResetBtn = page.querySelector('#btn-zoom-reset');
-
-    function updatePreviewTransform() {
-      wrapper.style.transform = `translate(${panX}px, ${panY}px) scale(${previewZoom})`;
-      zoomResetBtn.textContent = `${Math.round(previewZoom * 100)}%`;
-      zoomInBtn.disabled = previewZoom >= MAX_ZOOM;
-      zoomOutBtn.disabled = previewZoom <= MIN_ZOOM;
-    }
-
-    zoomInBtn?.addEventListener('click', () => {
-      previewZoom = Math.min(MAX_ZOOM, +(previewZoom + ZOOM_STEP).toFixed(2));
-      updatePreviewTransform();
-    });
-
-    zoomOutBtn?.addEventListener('click', () => {
-      previewZoom = Math.max(MIN_ZOOM, +(previewZoom - ZOOM_STEP).toFixed(2));
-      updatePreviewTransform();
-    });
-
-    zoomResetBtn?.addEventListener('click', () => {
-      previewZoom = 1;
-      panX = 0;
-      panY = 0;
-      updatePreviewTransform();
-    });
-
-    // Drag the preview with the mouse (or touch) without interrupting sticker editing.
-    wrapper.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target.closest?.('.sticker-item')) return;
-
-      isPanning = true;
-      panPointerId = e.pointerId;
-      startMouseX = e.clientX;
-      startMouseY = e.clientY;
-      startPanX = panX;
-      startPanY = panY;
-
-      wrapper.classList.add('is-panning');
-      wrapper.setPointerCapture(e.pointerId);
-      e.preventDefault();
-    });
-
-    wrapper.addEventListener('pointermove', (e) => {
-      if (!isPanning || e.pointerId !== panPointerId) return;
-
-      panX = startPanX + (e.clientX - startMouseX);
-      panY = startPanY + (e.clientY - startMouseY);
-      updatePreviewTransform();
-    });
-
-    function stopPreviewPan(e) {
-      if (!isPanning || e.pointerId !== panPointerId) return;
-
-      isPanning = false;
-      wrapper.classList.remove('is-panning');
-
-      if (wrapper.hasPointerCapture(e.pointerId)) {
-        wrapper.releasePointerCapture(e.pointerId);
-      }
-      panPointerId = null;
-    }
-
-    wrapper.addEventListener('pointerup', stopPreviewPan);
-    wrapper.addEventListener('pointercancel', stopPreviewPan);
-    updatePreviewTransform();
 
     const isStickerEditMode = () => activeTab === 'stickers' || activeTab === 'text';
 
